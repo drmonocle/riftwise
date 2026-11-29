@@ -2,7 +2,33 @@
 // usage: node seo_scan.mjs [base] [perSitemap]
 const base = process.argv[2] || "https://riftwise.gg";
 const per = Number(process.argv[3] || 40);
-const get = async (u) => (await fetch(u, { signal: AbortSignal.timeout(20000), headers: { "user-agent": process.env.AUDIT_UA || "Mozilla/5.0 (compatible; bingbot/2.0)" } })).text();
+const minGapMs = base.startsWith("https://") ? Number(process.env.AUDIT_GAP_MS || 250) : 0;
+let paceChain = Promise.resolve();
+let nextAllowedAt = 0;
+const waitTurn = () => {
+  if (minGapMs <= 0) return Promise.resolve();
+  const slot = paceChain.then(async () => {
+    const delay = Math.max(0, nextAllowedAt - Date.now());
+    nextAllowedAt = Math.max(Date.now(), nextAllowedAt) + minGapMs;
+    if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+  });
+  paceChain = slot.catch(() => {});
+  return slot;
+};
+const get = async (u) => {
+  const opts = { signal: AbortSignal.timeout(20000), headers: { "user-agent": process.env.AUDIT_UA || "Mozilla/5.0 (compatible; bingbot/2.0)" } };
+  await waitTurn();
+  let r = await fetch(u, opts);
+  if (r.status === 429) {
+    const retryAfter = Number(r.headers.get("retry-after"));
+    const waitMs = (Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 30) : 11) * 1000;
+    await new Promise((res) => setTimeout(res, waitMs));
+    await waitTurn();
+    r = await fetch(u, opts);
+  }
+  if (!r.ok) throw new Error(`HTTP ${r.status} for ${u}`);
+  return r.text();
+};
 const idx = await get(`${base}/sitemap.xml`);
 const maps = [...idx.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
 const urls = [];
@@ -29,13 +55,17 @@ async function worker() {
   }
 }
 await Promise.all(Array.from({ length: 6 }, worker));
-const long = out.filter((x) => x.len > 70);
-console.log("pages", out.length, "| titles > 70:", long.length, "| no h1 outside noscript:", out.filter((x) => !x.h1).length, "| no h1 at all:", out.filter((x) => !x.h1ns).length);
+const errs = out.filter((x) => x.err);
+const long = out.filter((x) => !x.err && x.len > 70);
+console.log("pages", out.length, "| errors:", errs.length, "| titles > 70:", long.length, "| no h1 outside noscript:", out.filter((x) => !x.err && !x.h1).length, "| no h1 at all:", out.filter((x) => !x.err && !x.h1ns).length);
+if (errs.length) {
+  for (const x of errs.slice(0, 10)) console.log("err:", x.u, x.err);
+}
 const byMap = {};
 for (const x of long) byMap[x.map] = (byMap[x.map] || 0) + 1;
 console.log("long titles by sitemap", byMap);
 for (const x of long.sort((a, b) => b.len - a.len).slice(0, Number(process.env.SHOW || 12))) console.log(x.len, x.map.replace("sitemap-", "").replace(".xml", ""), x.title);
-const lens = out.map((x) => x.len).sort((a, b) => a - b);
+const lens = out.filter((x) => !x.err).map((x) => x.len).sort((a, b) => a - b);
 console.log("median title length", lens[Math.floor(lens.length / 2)], "max", lens[lens.length - 1]);
-// a page without its own <h1> outside <noscript> fails the weekly audit; long titles are only reported
-if (out.some((x) => !x.h1)) process.exit(1);
+// a page without its own <h1> outside <noscript> (or fetch failure / 0 pages) fails the weekly audit; long titles are only reported
+if (!out.length || errs.length || out.some((x) => !x.h1)) process.exit(1);

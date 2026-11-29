@@ -156,12 +156,14 @@ def year_page(hub, sec, ev):
     ld = {
         "@context": "https://schema.org", "@type": "SportsEvent", "name": f"{full} {year}", "alternateName": name,
         "sport": "League of Legends esports", "description": desc, "url": f"{SITE}stats/{sec}/{year}",
+        "image": f"{SITE}og/stats/{sec}.png",
         **({"startDate": ev["start"]} if ev.get("start") else {}), **({"endDate": ev["end"]} if ev.get("end") else {}),
         "eventAttendanceMode": "https://schema.org/OfflineEventAttendanceMode",
-        "eventStatus": "https://schema.org/EventScheduled",
-        **({"location": {"@type": "Place", "name": where, "address": {"@type": "PostalAddress", "addressCountry": where}}} if where else {}),
+        "eventStatus": "https://schema.org/EventCompleted" if (winner or ev.get("end")) else "https://schema.org/EventScheduled",
+        "location": {"@type": "Place", "name": where, "address": {"@type": "PostalAddress", "addressCountry": where}}
+        if where else {"@type": "VirtualLocation", "url": "https://lolesports.com/"},
         "organizer": {"@type": "Organization", "name": "Riot Games", "url": "https://www.riotgames.com/"},
-        **({"competitor": competitors} if competitors else {}),
+        **({"competitor": competitors, "performer": competitors} if competitors else {}),
     }
     crumbs = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
         {"@type": "ListItem", "position": 1, "name": "Pro Stats", "item": SITE + "stats"},

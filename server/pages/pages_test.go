@@ -114,6 +114,57 @@ func TestTabPages(t *testing.T) {
 	if !strings.Contains(get(s, "/riftwise/sitemap-sections-1.xml").Body.String(), "<loc>https://riftwise.gg/schedule/lck</loc>") {
 		t.Error("sitemap: no /schedule/lck")
 	}
+	for _, want := range []string{`"image":"https://riftwise.gg/og/home.png"`, `"performer":[`} {
+		if !strings.Contains(sch, want) {
+			t.Errorf("schedule SportsEvent missing %q", want)
+		}
+	}
+	if b := get(s, "/riftwise/matches").Body.String(); !strings.Contains(b, "Gen.G vs G2 Esports") {
+		t.Errorf("/matches SSR missing upcoming matchup: %s", b)
+	}
+}
+
+func TestOffSeasonScheduleNoSoft404(t *testing.T) {
+	s := testSite(t)
+	completedOnly := `{"events": [
+	 {"startTime": "2026-10-24T13:00:00Z", "state": "completed", "type": "match", "blockName": "Swiss", "league": {"name": "Worlds", "slug": "worlds"},
+	  "match": {"id": "113", "teams": [{"name": "T1", "code": "T1", "result": {"gameWins": 1}}, {"name": "Dplus KIA", "code": "DK", "result": {"gameWins": 0}}], "strategy": {"count": 1}}},
+	 {"startTime": "2026-10-23T09:00:00Z", "state": "completed", "type": "match", "blockName": "Finals", "league": {"name": "LCK", "slug": "lck"},
+	  "match": {"id": "114", "teams": [{"name": "Gen.G", "code": "GEN", "result": {"gameWins": 3}}, {"name": "KT Rolster", "code": "KT", "result": {"gameWins": 1}}], "strategy": {"count": 5}}}
+	]}`
+	sched := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(completedOnly))
+	}))
+	t.Cleanup(sched.Close)
+	scheduleURL = sched.URL
+	schedCache.mu.Lock()
+	schedCache.at, schedCache.events = time.Time{}, nil
+	schedCache.mu.Unlock()
+
+	sm := get(s, "/riftwise/sitemap-sections-1.xml").Body.String()
+	if strings.Contains(sm, "/schedule/worlds") || strings.Contains(sm, "/schedule/lck") {
+		t.Errorf("completed-only leagues leaked into sitemap: %s", sm)
+	}
+
+	w := get(s, "/riftwise/schedule/worlds").Body.String()
+	for _, want := range []string{`content="noindex"`, "T1 1–0 Dplus KIA", "/results/worlds"} {
+		if !strings.Contains(w, want) {
+			t.Errorf("off-season /schedule/worlds missing %q", want)
+		}
+	}
+	if strings.Contains(w, "Nothing on the schedule right now") {
+		t.Error("off-season /schedule/worlds emitted thin stub")
+	}
+
+	sch := get(s, "/riftwise/schedule").Body.String()
+	if strings.Contains(sch, `content="noindex"`) {
+		t.Error("main /schedule should remain indexed during off-season")
+	}
+	for _, want := range []string{"off-season or between splits", "T1 1–0 Dplus KIA", "Gen.G 3–1 KT Rolster"} {
+		if !strings.Contains(sch, want) {
+			t.Errorf("off-season /schedule missing %q", want)
+		}
+	}
 }
 
 // The live scores, shared on a match day, show today's card at an address for the day; with no match soon, the

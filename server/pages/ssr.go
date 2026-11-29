@@ -2142,6 +2142,7 @@ func (s *store) buildEventSSR(ver, seg, slug, tab, canonical string) ssrResult {
 		ld := map[string]any{
 			"@context": "https://schema.org", "@type": "SportsEvent", "@id": canonical + "#entity",
 			"name": doc.N, "sport": "League of Legends", "url": canonical,
+			"image": publicURL + "og/tournament/" + slug + ".png",
 		}
 		if doc.Start != "" {
 			ld["startDate"] = doc.Start
@@ -2149,11 +2150,15 @@ func (s *store) buildEventSSR(ver, seg, slug, tab, canonical string) ssrResult {
 		if doc.End != "" {
 			ld["endDate"] = doc.End
 			ld["eventStatus"] = "https://schema.org/EventCompleted"
+		} else {
+			ld["eventStatus"] = "https://schema.org/EventScheduled"
 		}
 		if doc.Country != "" {
 			ld["location"] = map[string]any{"@type": "Place", "name": doc.Country}
 		} else if doc.Region != "" {
 			ld["location"] = map[string]any{"@type": "Place", "name": doc.Region}
+		} else {
+			ld["location"] = map[string]any{"@type": "VirtualLocation", "url": "https://lolesports.com/"}
 		}
 		if doc.League != "" {
 			org := map[string]any{"@type": "SportsOrganization", "name": doc.League}
@@ -2178,6 +2183,7 @@ func (s *store) buildEventSSR(ver, seg, slug, tab, canonical string) ssrResult {
 		}
 		if len(comps) > 0 {
 			ld["competitor"] = comps
+			ld["performer"] = comps
 		}
 		if len(doc.Results) > 0 && doc.Results[0].P == "1" {
 			win := map[string]any{"@type": "SportsTeam", "name": doc.Results[0].T}
@@ -2452,8 +2458,12 @@ func (s *store) buildGameSSR(ver, seg, slug, canonical string) ssrResult {
 		"name":        doc.A.N + " vs " + doc.B.N + " – " + doc.En,
 		"sport":       "League of Legends",
 		"url":         canonical,
+		"image":       publicURL + "og/match/" + slug + ".png",
 		"eventStatus": "https://schema.org/EventCompleted",
+		"location":    map[string]any{"@type": "VirtualLocation", "url": "https://lolesports.com/"},
+		"organizer":   map[string]any{"@type": "Organization", "name": "Riot Games", "url": "https://www.riotgames.com/"},
 		"competitor":  []map[string]any{compA, compB},
+		"performer":   []map[string]any{compA, compB},
 	}
 	if len(doc.Date) >= 10 {
 		ld["startDate"] = doc.Date[:10]

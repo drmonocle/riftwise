@@ -105,15 +105,49 @@ func tabPage(parts []string) (info tabInfo, extra *intlPage, ok bool) {
 	}
 	crumbs := [][2]string{{"RiftWise", publicURL}, {info.name, publicURL + parts[0]}}
 	if parts[0] != "schedule" && parts[0] != "results" {
-		return info, &intlPage{LD: []json.RawMessage{breadcrumbs(crumbs)}}, true
+		if !info.index {
+			return info, &intlPage{LD: []json.RawMessage{breadcrumbs(crumbs)}}, true
+		}
+		var h strings.Builder
+		h.WriteString("<article><p>" + html.EscapeString(info.desc) + "</p>")
+		if parts[0] == "matches" {
+			var upcoming, completed []riotEvent
+			for _, e := range loadSchedule() {
+				if e.State == "completed" {
+					completed = append(completed, e)
+				} else {
+					upcoming = append(upcoming, e)
+				}
+			}
+			if len(upcoming) > 0 {
+				sort.SliceStable(upcoming, func(i, j int) bool { return upcoming[i].StartTime < upcoming[j].StartTime })
+				if len(upcoming) > 10 {
+					upcoming = upcoming[:10]
+				}
+				h.WriteString("<h2>Today&#39;s and upcoming pro matches</h2><ul>")
+				writeScheduleList(&h, upcoming, false)
+				h.WriteString("</ul>")
+			} else if len(completed) > 0 {
+				sort.SliceStable(completed, func(i, j int) bool { return completed[i].StartTime > completed[j].StartTime })
+				if len(completed) > 10 {
+					completed = completed[:10]
+				}
+				h.WriteString("<h2>Latest completed pro matches</h2><ul>")
+				writeScheduleList(&h, completed, true)
+				h.WriteString("</ul>")
+			}
+		}
+		h.WriteString(`<p><a href="` + publicPath + `schedule">Schedule</a> · <a href="` + publicPath + `results">Results</a> · <a href="` + publicPath + `stats/tournaments">Tournaments</a> · <a href="` + publicPath + `stats/rankings">Power rankings</a> · <a href="` + publicPath + `stats/worlds">Worlds hub</a></p></article>`)
+		return info, &intlPage{Title: info.title, Desc: info.desc, HTML: h.String(), LD: []json.RawMessage{breadcrumbs(crumbs)}}, true
 	}
 	done := parts[0] == "results"
 	league, leagueName := "", ""
 	if len(parts) == 2 {
 		league = strings.ToLower(parts[1])
 	}
-	var rows []riotEvent
-	for _, e := range loadSchedule() {
+	allEvents := loadSchedule()
+	var rows, fallbackDone []riotEvent
+	for _, e := range allEvents {
 		if league != "" && e.League.Slug != league {
 			continue
 		}
@@ -122,6 +156,8 @@ func tabPage(parts []string) (info tabInfo, extra *intlPage, ok bool) {
 		}
 		if (e.State == "completed") == done {
 			rows = append(rows, e)
+		} else if !done && e.State == "completed" {
+			fallbackDone = append(fallbackDone, e)
 		}
 	}
 	if league != "" {
@@ -129,6 +165,9 @@ func tabPage(parts []string) (info tabInfo, extra *intlPage, ok bool) {
 			// a league with nothing on the schedule now: the page works (the app shows it), but isn't listed
 			info.index = false
 			leagueName = parts[1]
+		} else if !done && len(rows) == 0 {
+			// off-season league with only completed matches: avoid indexing an empty schedule page
+			info.index = false
 		}
 		if done {
 			info.title = leagueName + " results: latest scores | RiftWise"
@@ -154,12 +193,77 @@ func tabPage(parts []string) (info tabInfo, extra *intlPage, ok bool) {
 		head = leagueName + ": " + strings.ToLower(head[:1]) + head[1:]
 	}
 	h.WriteString("<h2>" + html.EscapeString(head) + "</h2>")
+	var events []map[string]any
 	if len(rows) == 0 {
-		h.WriteString("<p>Nothing on the schedule right now.</p>")
+		if done {
+			h.WriteString("<p>No recent completed matches are listed in this window.</p>")
+		} else {
+			if leagueName != "" {
+				h.WriteString("<p>No upcoming " + html.EscapeString(leagueName) + " matches are scheduled right now.</p>")
+			} else {
+				h.WriteString("<p>No live or upcoming pro matches are in the current schedule window right now (off-season or between splits).</p>")
+			}
+			if len(fallbackDone) > 0 {
+				sort.SliceStable(fallbackDone, func(i, j int) bool {
+					return fallbackDone[i].StartTime > fallbackDone[j].StartTime
+				})
+				limit := 20
+				if league != "" {
+					limit = 15
+				}
+				if len(fallbackDone) > limit {
+					fallbackDone = fallbackDone[:limit]
+				}
+				recentHead := "Latest completed pro matches"
+				if leagueName != "" {
+					recentHead = "Recent " + leagueName + " results"
+				}
+				h.WriteString("<h3>" + html.EscapeString(recentHead) + "</h3><ul>")
+				writeScheduleList(&h, fallbackDone, true)
+				h.WriteString("</ul>")
+			}
+		}
+		if league != "" {
+			h.WriteString(`<p><a href="` + publicPath + `results/` + html.EscapeString(league) + `">All recent ` + html.EscapeString(leagueName) + ` results</a> · <a href="` + publicPath + `stats/tournaments">All tournaments</a></p>`)
+		} else {
+			h.WriteString(`<p><a href="` + publicPath + `results">Latest results</a> · <a href="` + publicPath + `stats/tournaments">Tournaments</a> · <a href="` + publicPath + `stats/moves">Roster moves</a> · <a href="` + publicPath + `stats/rankings">Power rankings</a> · <a href="` + publicPath + `stats/pickem">Pick&#39;Em</a></p>`)
+		}
 	} else {
 		h.WriteString("<ul>")
+		writeScheduleList(&h, rows, done)
+		for _, e := range rows {
+			a, b := e.Match.Teams[0], e.Match.Teams[1]
+			if !done && len(events) < 20 && a.Name != "TBD" && b.Name != "TBD" {
+				status := "https://schema.org/EventScheduled"
+				events = append(events, map[string]any{
+					"@context": "https://schema.org", "@type": "SportsEvent", "name": a.Name + " vs " + b.Name + " – " + e.League.Name,
+					"startDate": e.StartTime, "eventStatus": status, "sport": "League of Legends esports",
+					"image":               publicURL + "og/home.png",
+					"eventAttendanceMode": "https://schema.org/OnlineEventAttendanceMode",
+					"location":            map[string]any{"@type": "VirtualLocation", "url": "https://lolesports.com/"},
+					"organizer":           map[string]any{"@type": "Organization", "name": "Riot Games", "url": "https://www.riotgames.com/"},
+					"competitor": []map[string]any{
+						{"@type": "SportsTeam", "name": a.Name}, {"@type": "SportsTeam", "name": b.Name},
+					},
+					"performer": []map[string]any{
+						{"@type": "SportsTeam", "name": a.Name}, {"@type": "SportsTeam", "name": b.Name},
+					},
+					"url": publicURL + parts[0] + map[bool]string{true: "/" + league, false: ""}[league != ""],
+				})
+			}
+		}
+		h.WriteString("</ul>")
 	}
-	var events []map[string]any
+	ld := []json.RawMessage{breadcrumbs(crumbs)}
+	for _, ev := range events {
+		if b, err := json.Marshal(ev); err == nil {
+			ld = append(ld, b)
+		}
+	}
+	return info, &intlPage{Title: info.title, Desc: info.desc, HTML: h.String(), LD: ld}, true
+}
+
+func writeScheduleList(h *strings.Builder, rows []riotEvent, done bool) {
 	for _, e := range rows {
 		a, b := e.Match.Teams[0], e.Match.Teams[1]
 		when := e.StartTime
@@ -180,39 +284,15 @@ func tabPage(parts []string) (info tabInfo, extra *intlPage, ok bool) {
 		}
 		h.WriteString(`<li><time datetime="` + html.EscapeString(e.StartTime) + `">` + html.EscapeString(when) + "</time> · " +
 			html.EscapeString(stage) + ": " + html.EscapeString(vs+bo) + "</li>")
-		if !done && len(events) < 20 && a.Name != "TBD" && b.Name != "TBD" {
-			status := "https://schema.org/EventScheduled"
-			events = append(events, map[string]any{
-				"@context": "https://schema.org", "@type": "SportsEvent", "name": a.Name + " vs " + b.Name + " – " + e.League.Name,
-				"startDate": e.StartTime, "eventStatus": status, "sport": "League of Legends esports",
-				"eventAttendanceMode": "https://schema.org/OnlineEventAttendanceMode",
-				"location":            map[string]any{"@type": "VirtualLocation", "url": "https://lolesports.com/"},
-				"organizer":           map[string]any{"@type": "Organization", "name": "Riot Games", "url": "https://www.riotgames.com/"},
-				"competitor": []map[string]any{
-					{"@type": "SportsTeam", "name": a.Name}, {"@type": "SportsTeam", "name": b.Name},
-				},
-				"url": publicURL + parts[0] + map[bool]string{true: "/" + league, false: ""}[league != ""],
-			})
-		}
 	}
-	if len(rows) > 0 {
-		h.WriteString("</ul>")
-	}
-	ld := []json.RawMessage{breadcrumbs(crumbs)}
-	for _, ev := range events {
-		if b, err := json.Marshal(ev); err == nil {
-			ld = append(ld, b)
-		}
-	}
-	return info, &intlPage{Title: info.title, Desc: info.desc, HTML: h.String(), LD: ld}, true
 }
 
-// scheduleLeagues: the leagues with something on the schedule (their /schedule/<league> pages go in the sitemap)
+// scheduleLeagues: the leagues with upcoming or live matches (their /schedule/<league> pages go in the sitemap)
 func scheduleLeagues() []string {
 	seen := map[string]bool{}
 	var out []string
 	for _, e := range loadSchedule() {
-		if e.League.Slug != "" && !seen[e.League.Slug] {
+		if e.State != "completed" && e.League.Slug != "" && !seen[e.League.Slug] {
 			seen[e.League.Slug] = true
 			out = append(out, e.League.Slug)
 		}

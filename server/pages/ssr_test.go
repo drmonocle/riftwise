@@ -212,16 +212,20 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 
 	// 5. Tournament, League & Match pages
 	ev := get(s, "/riftwise/tournament/worlds-2025-main-event").Body.String()
-	if !strings.Contains(ev, `"winner":{"@type":"SportsTeam","name":"T1"`) || !strings.Contains(ev, `Final Standings`) {
-		t.Errorf("event SSR incomplete")
+	for _, want := range []string{`"winner":{"@type":"SportsTeam","name":"T1"`, `Final Standings`, `"image":"https://riftwise.gg/og/tournament/worlds-2025-main-event.png"`, `"performer":[`} {
+		if !strings.Contains(ev, want) {
+			t.Errorf("event SSR missing %q", want)
+		}
 	}
 	lg := get(s, "/riftwise/league/lol-champions-korea").Body.String()
 	if !strings.Contains(lg, "<title>LoL Champions Korea (LCK) – seasons &amp; champions | RiftWise</title>") || !strings.Contains(lg, `"SportsOrganization"`) {
 		t.Errorf("league SSR incomplete: %s", lg[:400])
 	}
 	gm := get(s, "/riftwise/match/worlds-2025-main-event-finals-1").Body.String()
-	if !strings.Contains(gm, `Game 1 Scoreboard`) || !strings.Contains(gm, `"superEvent"`) {
-		t.Errorf("game SSR incomplete")
+	for _, want := range []string{`Game 1 Scoreboard`, `"superEvent"`, `"image":"https://riftwise.gg/og/match/worlds-2025-main-event-finals-1.png"`, `"performer":[`} {
+		if !strings.Contains(gm, want) {
+			t.Errorf("game SSR missing %q", want)
+		}
 	}
 
 	// 6. Home SearchAction, /stats/data Dataset, localized Korean page + localized BreadcrumbList

@@ -6,7 +6,33 @@ const max = Number(process.argv[3] || 1500);
 const perT = Number(process.argv[4] || 25);
 const maxChecks = Number(process.argv[5] || 6000);
 const host = new URL(base).host;
-// AUDIT_UA: another user agent (the weekly GitHub run names itself: Cloudflare blocks a "bingbot" from elsewhere)
+const isRemote = base.startsWith("https://");
+const minGapMs = isRemote ? Number(process.env.AUDIT_GAP_MS || 250) : 0;
+let paceChain = Promise.resolve();
+let nextAllowedAt = 0;
+const waitTurn = () => {
+  if (minGapMs <= 0) return Promise.resolve();
+  const slot = paceChain.then(async () => {
+    const delay = Math.max(0, nextAllowedAt - Date.now());
+    nextAllowedAt = Math.max(Date.now(), nextAllowedAt) + minGapMs;
+    if (delay > 0) await new Promise((r) => setTimeout(r, delay));
+  });
+  paceChain = slot.catch(() => {});
+  return slot;
+};
+async function pacedFetch(url, opts) {
+  await waitTurn();
+  let r = await fetch(url, opts);
+  if (r.status === 429) {
+    const retryAfter = Number(r.headers.get("retry-after"));
+    const waitMs = (Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(retryAfter, 30) : 11) * 1000;
+    await new Promise((res) => setTimeout(res, waitMs));
+    await waitTurn();
+    r = await fetch(url, opts);
+  }
+  return r;
+}
+// AUDIT_UA: another user agent (the weekly GitHub run names itself)
 const UA = { "user-agent": process.env.AUDIT_UA || "Mozilla/5.0 (compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm)" };
 const SKIP = /\.(js|css|png|jpe?g|gif|svg|webp|ico|json|webmanifest|woff2?|txt|zip|exe|msi)$/i;
 
@@ -40,7 +66,7 @@ function links(html, from) {
 }
 
 async function fetchPage(path) {
-  const r = await fetch(base + path, { headers: UA, redirect: "manual", signal: AbortSignal.timeout(30_000) });
+  const r = await pacedFetch(base + path, { headers: UA, redirect: "manual", signal: AbortSignal.timeout(30_000) });
   const text = r.status === 200 ? await r.text() : "";
   return { status: r.status, location: r.headers.get("location"), text, type: r.headers.get("content-type") || "" };
 }
@@ -87,8 +113,8 @@ async function checkWorker() {
   while (ci < rest.length) {
     const p = rest[ci++];
     try {
-      let r = await fetch(base + p, { method: "HEAD", headers: UA, redirect: "manual", signal: AbortSignal.timeout(30_000) });
-      if (r.status === 405 || r.status === 501) r = await fetch(base + p, { headers: UA, redirect: "manual", signal: AbortSignal.timeout(30_000) });
+      let r = await pacedFetch(base + p, { method: "HEAD", headers: UA, redirect: "manual", signal: AbortSignal.timeout(30_000) });
+      if (r.status === 405 || r.status === 501) r = await pacedFetch(base + p, { headers: UA, redirect: "manual", signal: AbortSignal.timeout(30_000) });
       checked.set(p, r.status);
     } catch (e) {
       checked.set(p, "ERR " + e.message);
