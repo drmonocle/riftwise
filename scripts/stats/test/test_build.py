@@ -230,6 +230,122 @@ def next_pro_check() -> str:
     return ""
 
 
+def offseason_roster_check() -> str:
+    """Verify lp_roster_changes + lp_players offseason signings, extensions, staff skip, and contract filtering."""
+    import datetime
+    import sqlite3
+
+    today = datetime.date.today()
+    t_leave = (today - datetime.timedelta(days=5)).isoformat()
+    t_join = (today - datetime.timedelta(days=3)).isoformat()
+    t_exp_future = (today + datetime.timedelta(days=365)).isoformat()
+    t_exp_past = (today - datetime.timedelta(days=10)).isoformat()
+
+    work = tempfile.mkdtemp(prefix="riftwise-offseason-test-")
+    try:
+        for name in ("fixture.db", "fixture_lp.db"):
+            with gzip.open(os.path.join(HERE, name + ".gz"), "rb") as f, open(os.path.join(work, name), "wb") as g:
+                shutil.copyfileobj(f, g)
+        with gzip.open(os.path.join(HERE, "fixture_lists.json.gz"), "rt", encoding="utf-8") as f:
+            lists = json.load(f)
+        for key in ("team_renames", "team_shorts"):
+            with open(os.path.join(work, key + ".json"), "w", encoding="utf-8") as f:
+                json.dump(lists[key], f, ensure_ascii=False)
+
+        db_path = os.path.join(work, "fixture.db")
+        con = sqlite3.connect(db_path)
+        con.execute("DROP TABLE IF EXISTS lp_roster_changes")
+        con.execute(
+            """CREATE TABLE lp_roster_changes (
+                Date_Sort TEXT, Player TEXT, Direction TEXT, Team TEXT,
+                RolesIngame TEXT, RolesStaff TEXT, Roles TEXT, Role TEXT,
+                RoleModifier TEXT, Status TEXT, Preload TEXT, RosterChangeId TEXT
+            )"""
+        )
+        # 1) Chovy leaves Gen.G and signs with Dplus Kia (0 games played there -> "Signed" transfer + starter)
+        con.execute("UPDATE lp_players SET Team = 'Dplus Kia', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Chovy'", (t_exp_future,))
+        # 2) Peyz contract valid future; Keria contract expired in the past (must be excluded)
+        con.execute("UPDATE lp_players SET Team = 'T1', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Peyz'", (t_exp_future,))
+        con.execute("UPDATE lp_players SET Team = 'T1', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Keria'", (t_exp_past,))
+        con.executemany(
+            "INSERT INTO lp_roster_changes VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            [
+                (f"{t_leave} 00:00:00", "Chovy", "Leave", "Gen.G", "Mid", None, "Mid", "Mid", None, None, "leave", "rc_chovy_lv"),
+                (f"{t_join} 00:00:00", "Chovy", "Join", "Dplus Kia", "Mid", None, "Mid", "Mid", None, None, "join", "rc_chovy_jn"),
+                # Faker extension on same team/day with Preload=remain must NOT produce a transfer move
+                (f"{t_leave} 00:00:00", "Faker", "Leave", "T1", "Mid", None, "Mid", "Mid", None, None, "remain", "rc_faker_ext1"),
+                (f"{t_leave} 00:00:00", "Faker", "Join", "T1", "Mid", None, "Mid", "Mid", None, None, "remain", "rc_faker_ext2"),
+                # Peyz canonical-first lookup check
+                (f"{t_join} 00:00:00", "Peyz", "Join", "T1", "Bot", None, "Bot", "Bot", None, None, "join", "rc_peyz_jn"),
+                # Staff-only join for ShowMaker (as Coach) must be ignored
+                (f"{t_join} 00:00:00", "ShowMaker", "Join", "T1", None, "Head Coach", "Head Coach", "Coach", None, None, "join", "rc_coach_skip"),
+            ],
+        )
+        con.commit()
+        con.close()
+
+        out = os.path.join(work, "out")
+        build = subprocess.run(
+            [sys.executable, "-u", os.path.join(STATS, "build_stats.py"), "--db", db_path,
+             "--lp-db", os.path.join(work, "fixture_lp.db"), "--out", out,
+             "--renames-cache", os.path.join(work, "team_renames.json"), "--offline"],
+            capture_output=True, text=True, encoding="utf-8", errors="replace",
+            env={**os.environ, "RIFTWISE_WEEK_TO": "2026-10-17"},
+        )
+        if build.returncode != 0:
+            return f"offseason build exited {build.returncode}: {build.stderr[-2000:]}"
+        with open(os.path.join(out, "latest.json"), encoding="utf-8") as f:
+            v = json.load(f)["version"]
+        hub_dir = os.path.join(out, v, "hub")
+
+        with open(os.path.join(hub_dir, "moves.json"), encoding="utf-8") as f:
+            mv = json.load(f)
+        chovy_mv = [m for m in mv.get("list") or [] if m.get("u") == "chovy"]
+        if not chovy_mv or chovy_mv[0]["to"]["n"] != "Dplus Kia" or chovy_mv[0]["to"]["g"] != 0 or chovy_mv[0]["from"]["n"] != "Gen.G":
+            return f"missing expected Chovy 0-game signing in moves.json: {chovy_mv}"
+        if any(m.get("u") == "faker" for m in mv.get("list") or []):
+            return "Faker extension (Preload=remain) leaked into moves.json"
+        if any(m.get("u") == "showmaker" for m in mv.get("list") or []):
+            return "Staff-only move leaked into moves.json"
+        if any(e.get("u") == "keria" for e in mv.get("expiring") or []):
+            return "Expired past contract (Keria) leaked into moves.json expiring"
+
+        with open(os.path.join(hub_dir, "team", "dplus-kia.json"), encoding="utf-8") as f:
+            dk = json.load(f)
+        dk_starters = {r: u for _, u, r in (dk.get("starters") or [])}
+        if dk_starters.get("Mid") != "chovy":
+            return f"expected chovy as Dplus Kia Mid starter, got {dk.get('starters')}"
+        if (dk.get("contracts") or {}).get("chovy") != t_exp_future:
+            return f"expected chovy future contract on Dplus Kia, got {dk.get('contracts')}"
+
+        geng_slug = chovy_mv[0]["from"]["u"]
+        with open(os.path.join(hub_dir, "team", f"{geng_slug}.json"), encoding="utf-8") as f:
+            geng = json.load(f)
+        if any(u == "chovy" for _, u, _ in (geng.get("starters") or [])) or "chovy" in (geng.get("contracts") or {}):
+            return f"departed Chovy still shown on Gen.G: {geng.get('starters')}"
+
+        with open(os.path.join(hub_dir, "team", "t1.json"), encoding="utf-8") as f:
+            t1 = json.load(f)
+        t1_starters = {r: u for _, u, r in (t1.get("starters") or [])}
+        if t1_starters.get("Bot") != "peyz" or t1_starters.get("Mid") != "faker":
+            return f"expected Peyz Bot + Faker Mid on T1 starters, got {t1.get('starters')}"
+        if (t1.get("contracts") or {}).get("peyz") != t_exp_future or "keria" in (t1.get("contracts") or {}):
+            return f"unexpected T1 contracts filtering: {t1.get('contracts')}"
+
+        with open(os.path.join(hub_dir, "player", "chovy.json"), encoding="utf-8") as f:
+            ch = json.load(f)
+        if ch.get("club") != "Dplus Kia" or ch.get("clubU") != "dplus-kia":
+            return f"expected Chovy club updated to Dplus Kia, got {ch.get('club')}/{ch.get('clubU')}"
+
+        audit = subprocess.run([sys.executable, "-u", os.path.join(STATS, "audit_data.py"), out],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if audit.returncode != 0:
+            return f"offseason audit_data failed: {audit.stdout[-1500:]} {audit.stderr[-1500:]}"
+        return ""
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
 def main() -> int:
     bad = rating_check()
     if bad:
@@ -246,6 +362,10 @@ def main() -> int:
     bad = next_pro_check()
     if bad:
         print(f"FAIL: nextPro check: {bad}")
+        return 1
+    bad = offseason_roster_check()
+    if bad:
+        print(f"FAIL: offseason roster check: {bad}")
         return 1
     keep = "--keep" in sys.argv
     out_dir = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else None

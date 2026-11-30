@@ -1361,6 +1361,83 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 		h.WriteString(`</article>`)
 		res.html = h.String()
 		return res
+	case "moves":
+		var mv struct {
+			List []struct {
+				D    string `json:"d"`
+				N    string `json:"n"`
+				U    string `json:"u"`
+				R    string `json:"r"`
+				From struct {
+					N string `json:"n"`
+					U string `json:"u"`
+				} `json:"from"`
+				To struct {
+					N string `json:"n"`
+					U string `json:"u"`
+				} `json:"to"`
+			} `json:"list"`
+			Expiring []struct {
+				N  string `json:"n"`
+				U  string `json:"u"`
+				R  string `json:"r"`
+				T  string `json:"t"`
+				Tu string `json:"tu"`
+				Ct string `json:"ct"`
+			} `json:"expiring"`
+		}
+		if !s.readHubJSON(ver, "moves.json", &mv) {
+			return res
+		}
+		base := langBasePath(seg)
+		var mRows [][]string
+		for i, m := range mv.List {
+			if i >= 100 {
+				break
+			}
+			pCell := html.EscapeString(m.N)
+			if m.U != "" {
+				pCell = `<a href="` + base + `player/` + html.EscapeString(m.U) + `">` + pCell + `</a>`
+			}
+			fCell := html.EscapeString(m.From.N)
+			if m.From.U != "" {
+				fCell = `<a href="` + base + `team/` + html.EscapeString(m.From.U) + `">` + fCell + `</a>`
+			}
+			tCell := html.EscapeString(m.To.N)
+			if m.To.U != "" {
+				tCell = `<a href="` + base + `team/` + html.EscapeString(m.To.U) + `">` + tCell + `</a>`
+			}
+			mRows = append(mRows, []string{html.EscapeString(m.D), pCell, html.EscapeString(m.R), fCell, tCell})
+		}
+		var eRows [][]string
+		for i, e := range mv.Expiring {
+			if i >= 100 {
+				break
+			}
+			pCell := html.EscapeString(e.N)
+			if e.U != "" {
+				pCell = `<a href="` + base + `player/` + html.EscapeString(e.U) + `">` + pCell + `</a>`
+			}
+			tCell := html.EscapeString(e.T)
+			if e.Tu != "" {
+				tCell = `<a href="` + base + `team/` + html.EscapeString(e.Tu) + `">` + tCell + `</a>`
+			}
+			eRows = append(eRows, []string{pCell, html.EscapeString(e.R), tCell, html.EscapeString(e.Ct)})
+		}
+		if len(mRows) == 0 && len(eRows) == 0 {
+			return res
+		}
+		var h strings.Builder
+		h.WriteString(`<article><p>Pro League of Legends roster moves, offseason signings, and expiring player contracts.</p>`)
+		if len(mRows) > 0 {
+			writeTable(&h, "Recent Roster Moves & Signings", []string{"Date", "Player", "Role", "From", "To"}, mRows)
+		}
+		if len(eRows) > 0 {
+			writeTable(&h, "Expiring Contracts", []string{"Player", "Role", "Team", "Contract Ends"}, eRows)
+		}
+		h.WriteString(`</article>`)
+		res.html = h.String()
+		return res
 	}
 	return res
 }

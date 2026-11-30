@@ -365,6 +365,48 @@ const TeamView: React.FC<{
       }
     >
       <div className="space-y-2">
+        {overview && t.starters && t.starters.length > 0 && (() => {
+          const latestSlugs = new Set((t.roster[0]?.p || []).map((x) => x.u).filter(Boolean));
+          if (!t.starters.some(([, su]) => !latestSlugs.has(su))) return null;
+          return (
+            <div className="text-xs flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-1.5 border-b border-rw-border/60">
+              <span className="text-rw-accent font-semibold whitespace-nowrap">{tl("Current")}</span>
+              {t.starters.map(([sn, su, sr]) => {
+                const ct = t.contracts?.[su];
+                const ctExpiredSoon = ct ? ct.slice(0, 4) <= String(new Date().getFullYear()) : false;
+                const isNewSigning = !latestSlugs.has(su);
+                return (
+                  <span key={su + sr} className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                    <HubLink to={{ kind: "player", slug: su }} className="shrink-0 hover:opacity-80" title={sn}>
+                      <PlayerPhoto name={sn} team={t.name} slug={su} size={22} />
+                    </HubLink>
+                    <PlayerLink name={sn} u={su} />
+                    <span className="text-rw-muted">{roleName(sr)}</span>
+                    {isNewSigning && (
+                      <span className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none">
+                        {tl("Signed")}
+                      </span>
+                    )}
+                    {ct && (
+                      <HubLink
+                        to={{ kind: "moves", query: `tab=contracts&q=${encodeURIComponent(su)}` }}
+                        title={tl("Contract until {date}", { date: fmtDate(ct) })}
+                        className={`text-[10px] font-mono tabular-nums px-1 rounded border leading-4 ${
+                          ctExpiredSoon
+                            ? "border-rw-accent/45 bg-rw-accent/10 text-rw-accent hover:border-rw-accent"
+                            : "border-rw-border text-rw-muted hover:text-rw-text hover:border-rw-accent/40"
+                        }`}
+                      >
+                        &apos;{ct.slice(2, 4)}
+                      </HubLink>
+                    )}
+                    <PhotosLink q={sn} iconOnly className="text-rw-muted hover:text-rw-accent" />
+                  </span>
+                );
+              })}
+            </div>
+          );
+        })()}
         {overview && t.roster.length > 1 && (
           <div data-nocapture="1" className="flex flex-wrap items-center gap-1 text-[11px]">
             {t.roster.map((yr) => {

@@ -31,7 +31,7 @@ $scripts = 'C:\Scripts\riftwise'
 $catalog = 'C:\Users\TV\twitch_bot\data\pro_games_catalog.db'
 $statsTask = 'RiftWiseStatsBuild'
 # the jobs that write the game databases (as in scripts\stats\stats_watch.ps1)
-$dbWriters = @('TwitchBotNightlyCatalog', 'Claude-LeNightly', 'Claude-LpScheduleRefresh', 'Claude-OeDailyRefresh', 'Claude-LpWeeklyRefresh', 'RiftWisePhotos')
+$dbWriters = @('TwitchBotNightlyCatalog', 'Claude-LeNightly', 'Claude-LpScheduleRefresh', 'Claude-OeDailyRefresh', 'Claude-LpWeeklyRefresh', 'Claude-LpRosterRefresh', 'RiftWisePhotos')
 $build = 'C:\Sites\riftwise-build'
 $services = @('pages', 'push', 'sync')
 $env:Path = "C:\Program Files\nodejs;C:\Program Files\Git\cmd;$env:Path"

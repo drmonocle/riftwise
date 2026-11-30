@@ -94,6 +94,7 @@ KNOCKOUT_TAB = re.compile(
 ROUND_TAB = re.compile(r"^round \d+$", re.I)
 ROLE_ORDER = {"Top": 0, "Jungle": 1, "Mid": 2, "Bot": 3, "Support": 4}
 DRAKES = ("Clouds", "Infernals", "Mountains", "Oceans", "Hextechs", "Chemtechs")
+INTL_LUS = {"world-championship", "mid-season-invitational", "first-stand", "esports-world-cup"}
 
 from hub_util import (  # the helpers (hub_util.py)
     LEAGUE_COUNTRY, LEAGUE_NAME_COUNTRY, Slugs, Writer, champs, chunks, clean, country_code, csv_safe, fix_patch, jlist,
@@ -121,12 +122,25 @@ def build(ctx) -> dict:
     lp_team = {}
     for r in con.execute("SELECT Name, Short, Region, Location, TeamLocation, IsDisbanded, Website, Twitter FROM lp_teams"):
         lp_team[r["Name"]] = {k: clean(v) for k, v in dict(r).items()}
+    lp_cols = {r[1] for r in con.execute("PRAGMA table_info(lp_players)")}
+    sub_col = ", IsSubstitute" if "IsSubstitute" in lp_cols else ", 0 AS IsSubstitute"
     lp_player = {}
     for r in con.execute(
-        """SELECT OverviewPage, ID, Name, NativeName, Country, Birthdate, Deathdate, Residency, Role, Team,
-                  IsRetired, Twitter, Stream, Youtube, Contract, FavChamps, SoloqueueIds FROM lp_players"""
+        f"""SELECT OverviewPage, ID, Name, NativeName, Country, Birthdate, Deathdate, Residency, Role, Team,
+                   IsRetired, Twitter, Stream, Youtube, Contract, FavChamps, SoloqueueIds{sub_col} FROM lp_players"""
     ):
         lp_player[r["OverviewPage"]] = {k: clean(v) for k, v in dict(r).items()}
+    lp_roster_changes = []
+    try:
+        for r in con.execute(
+            """SELECT Date_Sort, Player, Direction, Team, RolesIngame, RolesStaff, Roles, Role,
+                      RoleModifier, Status, Preload, RosterChangeId FROM lp_roster_changes
+               WHERE Player IS NOT NULL AND Team IS NOT NULL AND Date_Sort IS NOT NULL
+               ORDER BY Date_Sort ASC, rowid ASC"""
+        ):
+            lp_roster_changes.append({k: clean(v) for k, v in dict(r).items()})
+    except sqlite3.Error:
+        pass
     results = defaultdict(list)
     for r in con.execute(
         "SELECT OverviewPage, Place, Place_Number, Team, Prize_USD, Showmatch, Phase FROM lp_tournament_results WHERE Team IS NOT NULL AND Team != ''"
@@ -2287,6 +2301,164 @@ def build(ctx) -> dict:
     alias = {}
     written_ts = set()
     written_team_slugs = {team_slug[fid] for fid in ctx.fr_name if team_slug.get(fid) and t_games.get(fid)}
+    team_home_lu = {}
+
+    ROLE_ALIASES = {
+        "top": "Top", "top laner": "Top", "toplaner": "Top",
+        "jng": "Jungle", "jun": "Jungle", "jungle": "Jungle", "jungler": "Jungle",
+        "mid": "Mid", "middle": "Mid", "mid laner": "Mid", "midlaner": "Mid",
+        "bot": "Bot", "adc": "Bot", "ad carry": "Bot", "bot laner": "Bot", "botlaner": "Bot",
+        "sup": "Support", "supp": "Support", "support": "Support",
+    }
+
+    def _norm_role(*raw_vals):
+        for raw in raw_vals:
+            if not raw:
+                continue
+            for tok in re.split(r"[,;/|]+", str(raw)):
+                mapped = ROLE_ALIASES.get(tok.strip().lower())
+                if mapped:
+                    return mapped
+        return None
+
+    def _resolve_rc_team(raw_team, dt=""):
+        rt = clean(raw_team)
+        if not rt or "national team" in rt.lower():
+            return None, None, None
+        c_t = canon_team(rt, dt or None, None)
+        fid = ctx.team_of(c_t, dt or "9999") or ctx.team_of(canon_team(rt), "9999")
+        tu = team_slug.get(fid) if fid is not None else None
+        if fid is None or not tu or tu not in written_team_slugs:
+            return None, None, None
+        return fid, ctx.fr_name.get(fid) or show_team(c_t), tu
+
+    lp_pages_lower = defaultdict(list)
+    lp_id_team = {}
+    for pg_lp, bio_lp in lp_player.items():
+        lp_pages_lower[pg_lp.lower()].append(pg_lp)
+        if bio_lp.get("ID") and bio_lp.get("Team"):
+            c_lpt = canon_team(bio_lp["Team"], None, None) or bio_lp["Team"]
+            lp_id_team.setdefault((bio_lp["ID"].lower(), c_lpt.lower()), pg_lp)
+            lp_id_team.setdefault((bio_lp["ID"].lower(), bio_lp["Team"].lower()), pg_lp)
+
+    def _resolve_rc_player(raw_player, raw_team="", dt=""):
+        rp = clean(raw_player)
+        if not rp:
+            return None
+        if rp in ctx.players or rp in lp_player:
+            return rp
+        same_ctx = pages_by_lower.get(rp.lower(), [])
+        if len(same_ctx) == 1:
+            return same_ctx[0]
+        same_lp = lp_pages_lower.get(rp.lower(), [])
+        if len(same_lp) == 1:
+            return same_lp[0]
+        if raw_team:
+            c_t = canon_team(raw_team, dt or None, None)
+            hit = lp_id_team.get((rp.lower(), (c_t or "").lower())) or lp_id_team.get((rp.lower(), raw_team.lower()))
+            if hit:
+                return hit
+            return ctx.names.page(rp, c_t) or ctx.names.page(rp, raw_team)
+        return ctx.names.resolve(rp) or rp
+
+    rc_cut_180 = (datetime.date.today() - datetime.timedelta(days=180)).isoformat()
+    rc_sorted = []
+    for idx_rc, rc in enumerate(lp_roster_changes):
+        dt_rc = (rc.get("Date_Sort") or "")[:10]
+        if not re.match(r"^\d{4}-\d{2}-\d{2}$", dt_rc):
+            continue
+        direction = (rc.get("Direction") or "").strip().lower()
+        if direction not in ("join", "leave"):
+            continue
+        rc_sorted.append((dt_rc, 0 if direction == "leave" else 1, idx_rc, direction, rc))
+    rc_sorted.sort(key=lambda x: (x[0], x[1], x[2]))
+
+    rc_last_by_pfid = {}   # (pg, fid) -> (dt, direction, is_renewal, role, is_sub, tn, tu)
+    rc_last_by_p = {}      # pg -> (dt, direction, is_renewal, fid, tn, tu, role, is_sub)
+    rc_last_leave = {}     # pg -> (dt, fid, tn, tu)
+    rc_non_renewal_joins = defaultdict(list)  # pg -> [(dt, fid, tn, tu, role, is_sub, prev_leave)]
+
+    for dt_rc, _, _, direction, rc in rc_sorted:
+        # Skip staff-only entries (Coaches / Analysts / Managers) unless carrying an explicit player role
+        if rc.get("RolesStaff") and not rc.get("RolesIngame") and _norm_role(rc.get("Role")) is None:
+            continue
+        fid_rc, tn_rc, tu_rc = _resolve_rc_team(rc.get("Team"), dt_rc)
+        if fid_rc is None:
+            continue
+        pg_rc = _resolve_rc_player(rc.get("Player"), rc.get("Team"), dt_rc)
+        if not pg_rc or pg_rc not in ctx.players or ctx.players[pg_rc]["g"] < 1 or not player_slug.get(pg_rc):
+            continue
+        preload = (rc.get("Preload") or "").strip().lower()
+        is_renewal = preload in {"remain", "extended", "extend", "renew"} or preload.startswith(("remain", "extend"))
+        role_rc = _norm_role(rc.get("RolesIngame"), rc.get("Roles"), rc.get("Role"))
+        mod_st = f"{rc.get('Status') or ''} {rc.get('RoleModifier') or ''}".lower()
+        is_sub_rc = 1 if ("sub" in mod_st or "inactive" in mod_st or "trainee" in mod_st) else 0
+        rc_last_by_pfid[(pg_rc, fid_rc)] = (dt_rc, direction, is_renewal, role_rc, is_sub_rc, tn_rc, tu_rc)
+        rc_last_by_p[pg_rc] = (dt_rc, direction, is_renewal, fid_rc, tn_rc, tu_rc, role_rc, is_sub_rc)
+        if direction == "leave":
+            if not is_renewal:
+                rc_last_leave[pg_rc] = (dt_rc, fid_rc, tn_rc, tu_rc)
+        else:
+            prev_lv = rc_last_leave.get(pg_rc)
+            if prev_lv and prev_lv[1] == fid_rc and prev_lv[0] == dt_rc:
+                is_renewal = True
+            if not is_renewal:
+                rc_non_renewal_joins[pg_rc].append((dt_rc, fid_rc, tn_rc, tu_rc, role_rc, is_sub_rc, prev_lv))
+
+    active_team_of = {}   # pg -> (fid, tn, tu, role, is_sub, joined_dt)
+    team_signed = defaultdict(list)  # fid -> [(pg, role, is_sub, joined_dt)]
+    departed_from = defaultdict(set)  # fid -> set of pg
+    free_agent_since = {}  # pg -> dt
+
+    for pg_p, p_obj in ctx.players.items():
+        if not player_slug.get(pg_p) or p_obj["g"] < 1:
+            continue
+        bio_p = lp_player.get(pg_p) or {}
+        is_ret = bool(bio_p.get("IsRetired"))
+        last_on_fid = {}
+        last_g_all = ""
+        for tv in p_obj["teams"].values():
+            to_v = (tv.get("to") or "")[:10]
+            if to_v > last_g_all:
+                last_g_all = to_v
+            if to_v > last_on_fid.get(tv["fid"], ""):
+                last_on_fid[tv["fid"]] = to_v
+
+        lp_fid = lp_tn = lp_tu = None
+        if not is_ret and bio_p.get("Team"):
+            lp_fid, lp_tn, lp_tu = _resolve_rc_team(bio_p["Team"], today)
+
+        # Resolve current active team cleanly
+        chosen = None
+        last_rc = rc_last_by_p.get(pg_p)
+        if not is_ret:
+            # Prefer RosterChanges when lp_player.Team was invalidated by a newer Leave + Join elsewhere
+            if lp_fid is not None:
+                ev_lp = rc_last_by_pfid.get((pg_p, lp_fid))
+                if (ev_lp and ev_lp[1] == "leave" and last_rc and last_rc[1] == "join"
+                        and last_rc[3] != lp_fid and last_rc[0] >= ev_lp[0]):
+                    role_c = last_rc[6] or _norm_role(bio_p.get("Role")) or p_obj["roles"].most_common(1)[0][0]
+                    chosen = (last_rc[3], last_rc[4], last_rc[5], role_c, last_rc[7], last_rc[0])
+                else:
+                    role_c = (ev_lp[3] if ev_lp and ev_lp[1] == "join" and ev_lp[3] else None) or _norm_role(bio_p.get("Role")) or p_obj["roles"].most_common(1)[0][0]
+                    is_sub_c = 1 if bio_p.get("IsSubstitute") else (ev_lp[4] if ev_lp and ev_lp[1] == "join" else 0)
+                    j_dt = ev_lp[0] if ev_lp and ev_lp[1] == "join" else last_on_fid.get(lp_fid, "")
+                    chosen = (lp_fid, lp_tn, lp_tu, role_c, is_sub_c, j_dt)
+            elif last_rc and last_rc[1] == "join" and last_rc[0] >= rc_cut_180:
+                role_c = last_rc[6] or _norm_role(bio_p.get("Role")) or p_obj["roles"].most_common(1)[0][0]
+                chosen = (last_rc[3], last_rc[4], last_rc[5], role_c, last_rc[7], last_rc[0])
+            elif last_rc and last_rc[1] == "leave" and last_rc[0] >= last_g_all:
+                free_agent_since[pg_p] = last_rc[0]
+
+        if chosen:
+            active_team_of[pg_p] = chosen
+            team_signed[chosen[0]].append((pg_p, chosen[3], chosen[4], chosen[5]))
+
+        for (p_k, fid_k), ev_k in rc_last_by_pfid.items():
+            if p_k != pg_p or ev_k[1] != "leave":
+                continue
+            if ev_k[0] >= last_on_fid.get(fid_k, "") and (not chosen or chosen[0] != fid_k):
+                departed_from[fid_k].add(pg_p)
     for fid in sorted(ctx.fr_name, key=lambda f: str(f)):
         u = team_slug.get(fid)
         tg_all = t_games.get(fid, [])
@@ -2367,6 +2539,11 @@ def build(ctx) -> dict:
                                              "r": ctx.team_roles[fid][pg].most_common(1)[0][0]} for pg, n in top if n >= 3]})
         recent = sorted(t_recent.get(fid, []), reverse=True)
         tevents = sorted(t_events.get(fid, []), key=lambda x: x["date"] or "", reverse=True)
+        t_lu = (league_slug.get((team_rating.get(fid) or {}).get("league"))
+                or next((ev.get("lu") for ev in tevents if ev.get("lu") and ev.get("lu") not in INTL_LUS), None)
+                or next((ev.get("lu") for ev in tevents if ev.get("lu")), None))
+        if t_lu:
+            team_home_lu[u] = t_lu
         tg_rows = sorted(tg_all, key=lambda r: (r[0], r[1]), reverse=True)
         t_has2y = False
         if tg_rows:
@@ -2476,20 +2653,49 @@ def build(ctx) -> dict:
                     all_notes.append((note_score(nt), lu_last, {**nt, "t": "team", "name": name, "u": u, "asOf": as_of}))
         starters = []
         t_contracts = {}
-        if (to_dt or "") >= active_cut:
+        signed_for_fid = team_signed.get(fid, [])
+        if (to_dt or "") >= active_cut or signed_for_fid:
             year_pages = ctx.team_players[fid].get(max(ctx.team_players[fid])) if ctx.team_players[fid] else {}
             last_for = {pg: max((v["to"] for v in ctx.players[pg]["teams"].values() if v["fid"] == fid), default="")
                         for pg in (year_pages or {}) if pg in ctx.players}
+            signed_by_role = defaultdict(list)
+            for pg_s, role_s2, is_sub_s, j_dt_s in signed_for_fid:
+                if role_s2 and player_slug.get(pg_s):
+                    signed_by_role[role_s2].append((pg_s, is_sub_s, j_dt_s))
+            used_starters = set()
             for role_s in ("Top", "Jungle", "Mid", "Bot", "Support"):
-                cands = [pg for pg in last_for if ctx.team_roles[fid].get(pg) and ctx.team_roles[fid][pg].most_common(1)[0][0] == role_s
-                         and player_slug.get(pg)]
-                best_s = max(cands, key=lambda pg: (last_for[pg], year_pages[pg]), default=None)
+                best_s = None
+                scands = [x for x in signed_by_role.get(role_s, ()) if x[0] not in used_starters]
+                if scands:
+                    best_s = max(
+                        scands,
+                        key=lambda x: (1 if not x[1] else 0, x[2] or last_for.get(x[0], ""), ctx.players[x[0]]["g"]),
+                    )[0]
+                if not best_s:
+                    cands = [
+                        pg for pg in last_for
+                        if pg not in used_starters
+                        and pg not in departed_from[fid]
+                        and pg not in free_agent_since
+                        and (pg not in active_team_of or active_team_of[pg][0] == fid)
+                        and ctx.team_roles[fid].get(pg)
+                        and ctx.team_roles[fid][pg].most_common(1)[0][0] == role_s
+                        and player_slug.get(pg)
+                    ]
+                    best_s = max(cands, key=lambda pg: (last_for[pg], year_pages[pg]), default=None)
                 if best_s:
+                    used_starters.add(best_s)
                     starters.append([ctx.pname(best_s), player_slug[best_s], role_s])
-            for pg in (year_pages or {}):
+            c_pages = {
+                pg for pg in (year_pages or {})
+                if pg not in departed_from[fid]
+                and pg not in free_agent_since
+                and (pg not in active_team_of or active_team_of[pg][0] == fid)
+            } | {pg_s for pg_s, _, _, _ in signed_for_fid}
+            for pg in c_pages:
                 u_p = player_slug.get(pg)
                 ct_raw = ((lp_player.get(pg) or {}).get("Contract") or "").strip()[:10]
-                if u_p and re.match(r"^\d{4}-\d{2}-\d{2}$", ct_raw):
+                if u_p and re.match(r"^\d{4}-\d{2}-\d{2}$", ct_raw) and ct_raw >= today:
                     t_contracts[u_p] = ct_raw
             stakes_team[u] = {"n": name, "a": obj["notes"]["asOf"] if notes else None, "l": notes or [], "p": starters}
         if starters:
@@ -2557,15 +2763,14 @@ def build(ctx) -> dict:
     # games won with an item in the final inventory: by item page name, (item, champion) and (item, year - 2000)
     item_wins, item_cw, item_yw = Counter(), Counter(), Counter()
     search_us = []  # each search_players row's player slug (the item files point at rows of search/players.json)
-    INTL_LUS = {"world-championship", "mid-season-invitational", "first-stand", "esports-world-cup"}
 
     def club_lu(ev_list, tu):
-        if not tu or not ev_list:
+        if not tu:
             return None
-        for ev_ in ev_list:
+        for ev_ in ev_list or ():
             if ev_.get("tu") == tu and ev_.get("lu") and ev_.get("lu") not in INTL_LUS:
                 return ev_["lu"]
-        return next((ev_.get("lu") for ev_ in ev_list if ev_.get("tu") == tu and ev_.get("lu")), None)
+        return next((ev_.get("lu") for ev_ in (ev_list or ()) if ev_.get("tu") == tu and ev_.get("lu")), None) or team_home_lu.get(tu)
 
     for page, p in ctx.players.items():
         u = player_slug.get(page)
@@ -2574,9 +2779,18 @@ def build(ctx) -> dict:
         name = ctx.pname(page)
         teams_sorted = sorted(p["teams"].items(), key=lambda kv: kv[1]["to"], reverse=True)
         last_date = teams_sorted[0][1]["to"] if teams_sorted else ""
-        club = ctx.current_club(teams_sorted) or ""
         sm = p["stat_min"]
         bio = lp_player.get(page) or {}
+        act_team = active_team_of.get(page)
+        if act_team:
+            club = act_team[1]
+            club_u = act_team[2]
+        elif page in free_agent_since or bio.get("IsRetired"):
+            club = ""
+            club_u = None
+        else:
+            club = ctx.current_club(teams_sorted) or ""
+            club_u = team_slug.get(p["teams"][club]["fid"]) if club in p["teams"] else None
         my_titles = sorted({(x["t"], x["date"], x["kind"]) for x in ctx.titles if (x["t"], x["fid"]) in ctx.player_events[page]},
                            key=lambda x: x[1], reverse=True)
         role = p["roles"].most_common(1)[0][0]
@@ -2584,7 +2798,7 @@ def build(ctx) -> dict:
         n_riot_pics += 1 if img else 0
         obj = {
             "name": name, "u": u, "page": page, "role": role, **({"img": img} if img else {}),
-            "club": club, "clubU": team_slug.get(p["teams"][club]["fid"]) if club in p["teams"] else None,
+            "club": club, "clubU": club_u,
             "clubTo": p["teams"][club]["to"] if club in p["teams"] else last_date,
             "bio": {k: v for k, v in {
                 "real": bio.get("Name"), "native": bio.get("NativeName"), "country": bio.get("Country"),
@@ -2658,18 +2872,60 @@ def build(ctx) -> dict:
         # renames of the same club don't count)
         clubs = sorted((t for t in obj.get("teams") or [] if t.get("u") and "national team" not in (t.get("n") or "").lower()),
                        key=lambda t: t.get("from") or "", reverse=True)
+        player_moves_by_to = {}
         if p["g"] >= 30 and len(clubs) >= 2 and (clubs[0].get("from") or "") >= moves_cut:
             prev = next((t for t in clubs[1:] if t["u"] != clubs[0]["u"]), None)
             if prev and (prev.get("to") or "") >= (datetime.date.fromisoformat(clubs[0]["from"][:10]) - datetime.timedelta(days=400)).isoformat():
-                roster_moves.append({"_pg": page, "d": clubs[0]["from"][:10], "n": name, "u": u, "r": role or "",
-                              "from": {"n": prev["n"], "u": prev["u"], "to": (prev.get("to") or "")[:10]},
-                              "to": {"n": clubs[0]["n"], "u": clubs[0]["u"], "g": clubs[0]["g"]}, "g": p["g"],
-                              # the league the new club plays in (its newest event), so the app can show top leagues only
-                              "lu": club_lu(obj.get("events"), clubs[0]["u"])})
+                player_moves_by_to[clubs[0]["u"]] = {
+                    "_pg": page, "d": clubs[0]["from"][:10], "n": name, "u": u, "r": role or "",
+                    "from": {"n": prev["n"], "u": prev["u"], "to": (prev.get("to") or "")[:10]},
+                    "to": {"n": clubs[0]["n"], "u": clubs[0]["u"], "g": clubs[0]["g"]}, "g": p["g"],
+                    "lu": club_lu(obj.get("events"), clubs[0]["u"]),
+                }
+        if p["g"] >= 15 and rc_non_renewal_joins.get(page):
+            played_by_u = {t["u"]: t for t in clubs}
+            for dt_j, _fid_j, tn_j, tu_j, role_j, _sub_j, prev_lv in rc_non_renewal_joins[page]:
+                if dt_j < moves_cut or tu_j not in written_team_slugs:
+                    continue
+                from_rec = None
+                if prev_lv and prev_lv[3] in written_team_slugs and prev_lv[3] != tu_j:
+                    from_rec = {"n": prev_lv[2], "u": prev_lv[3], "to": prev_lv[0]}
+                else:
+                    prev_played = next(
+                        (t for t in clubs if t["u"] != tu_j and (t.get("to") or "") >= (datetime.date.fromisoformat(dt_j) - datetime.timedelta(days=400)).isoformat()),
+                        None,
+                    )
+                    if prev_played:
+                        from_rec = {"n": prev_played["n"], "u": prev_played["u"], "to": (prev_played.get("to") or "")[:10]}
+                if not from_rec or from_rec["u"] == tu_j:
+                    continue
+                to_played = played_by_u.get(tu_j)
+                g_since = 0
+                if to_played and (to_played.get("to") or "")[:10] >= dt_j:
+                    g_since = sum(
+                        1 for r in games
+                        if r[0][:10] >= dt_j and team_slug.get(ctx.team_of(canon_team(r[7], r[0][:10], None), r[0][:10])) == tu_j
+                    )
+                existing_mv = player_moves_by_to.get(tu_j)
+                if existing_mv:
+                    # Keep the positive played-game count while preferring RosterChanges announcement date if nearby
+                    gap_d = abs((datetime.date.fromisoformat(existing_mv["d"]) - datetime.date.fromisoformat(dt_j)).days)
+                    if gap_d <= 45:
+                        existing_mv["d"] = dt_j
+                    if existing_mv["to"]["g"] == 0 and g_since > 0:
+                        existing_mv["to"]["g"] = g_since
+                else:
+                    player_moves_by_to[tu_j] = {
+                        "_pg": page, "d": dt_j, "n": name, "u": u, "r": role_j or role or "",
+                        "from": from_rec,
+                        "to": {"n": tn_j, "u": tu_j, "g": g_since}, "g": p["g"],
+                        "lu": club_lu(obj.get("events"), tu_j),
+                    }
+        roster_moves.extend(player_moves_by_to.values())
         ct_raw = (bio.get("Contract") or "").strip()[:10]
         if (not bio.get("IsRetired") and club and "national team" not in club.lower()
                 and p["g"] >= 15 and (last_date or "")[:4] >= str(int(today[:4]) - 1)
-                and re.match(r"^\d{4}-\d{2}-\d{2}$", ct_raw)):
+                and re.match(r"^\d{4}-\d{2}-\d{2}$", ct_raw) and ct_raw >= today):
             ct_yr = int(ct_raw[:4])
             cur_yr = int(today[:4])
             if cur_yr <= ct_yr <= cur_yr + 1:
@@ -3378,7 +3634,7 @@ def build(ctx) -> dict:
         "potm": potm,
         "potmFrom": MONTH_FROM,
         "moves": [m for m in roster_moves if m.get("lu") in top_league_slugs][:6],
-        "expiring": [e for e in expiring_out if e.get("lu") in top_league_slugs and e["ct"][:4] == this_year][:6],
+        "expiring": [e for e in expiring_out if e.get("lu") in top_league_slugs][:6],
         **({"nextPro": next_pro} if next_pro else {}),
     }
     out.json("home.json", home)

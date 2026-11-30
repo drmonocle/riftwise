@@ -7,7 +7,7 @@
 # leaves at least 60 minutes between builds, and still builds once a day if nothing changed.
 $ErrorActionPreference = "Stop"
 $Build = "RiftWiseStatsBuild"
-$Writers = "TwitchBotNightlyCatalog", "Claude-LeNightly", "Claude-LpScheduleRefresh", "Claude-OeDailyRefresh", "Claude-LpWeeklyRefresh", "RiftWisePhotos"
+$Writers = "TwitchBotNightlyCatalog", "Claude-LeNightly", "Claude-LpScheduleRefresh", "Claude-OeDailyRefresh", "Claude-LpWeeklyRefresh", "Claude-LpRosterRefresh", "RiftWisePhotos"
 $Data = "C:\Users\TV\twitch_bot\data"
 $Files = "pro_games_catalog.db", "lp_all_games.db"
 $Log = "C:\Scripts\riftwise\stats_watch.log"

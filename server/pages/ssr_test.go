@@ -53,6 +53,7 @@ func richTestSite(t *testing.T) *store {
 	write("photos.json", `{"faker":"20261105"}`)
 	write("ratings.json", `{"asof":"2026-11-18","teams":[["t1","T1","T1","LoL Champions Korea","lol-champions-korea",1823,11,40,"2026-11-09",1],["optic-gaming","OpTic Gaming","OPT","LCS","league-of-legends-championship-series",1400,0,10,"2019-08-11",0]],"adjust":{"intl":1,"other":1,"series":{"3":1,"5":1}}}`)
 	write("home.json", `{"year":"2026","latest":[{"n":"Worlds 2025 Main Event","u":"worlds-2025-main-event","l":"World Championship","st":"2025-10-15","en":"2025-11-09","g":80,"w":"T1","wu":"t1"}],"potm":[{"n":"Faker","u":"faker","t":"T1","tu":"t1","r":"Mid","g":13,"rt":7.19}],"moves":[{"d":"2026-10-16","n":"Crown","u":"crown","r":"Mid","to":{"n":"OpTic Gaming","u":"optic-gaming"}}]}`)
+	write("moves.json", `{"since":"2026-07-01","list":[{"d":"2026-11-30","n":"Faker","u":"faker","r":"Mid","from":{"n":"OpTic Gaming","u":"optic-gaming","to":"2019-08-11"},"to":{"n":"T1","u":"t1","g":0},"g":1755}],"expiring":[{"n":"Faker","u":"faker","r":"Mid","t":"T1","tu":"t1","ct":"2027-11-19","g":1755,"gy":100}]}`)
 	write("titles.json", `[{"t":"Worlds 2025 Main Event","date":"2025-11-09","kind":"Worlds","w":"T1","l":"KT Rolster","score":"3-2","u":"t1","e":"worlds-2025-main-event"}]`)
 
 	write(filepath.Join("team", "t1.json"), `{
@@ -239,6 +240,12 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 	data := get(s, "/riftwise/stats/data").Body.String()
 	if !strings.Contains(data, `"@type":"Dataset"`) {
 		t.Error("/stats/data missing Dataset JSON-LD")
+	}
+	mv := get(s, "/riftwise/stats/moves").Body.String()
+	for _, want := range []string{`Recent Roster Moves`, `Expiring Contracts`, `<a href="/team/t1">T1</a>`, `<a href="/player/faker">Faker</a>`, `2027-11-19`} {
+		if !strings.Contains(mv, want) {
+			t.Errorf("/stats/moves SSR missing %q", want)
+		}
 	}
 	ko := get(s, "/riftwise/ko/team/t1").Body.String()
 	for _, want := range []string{
