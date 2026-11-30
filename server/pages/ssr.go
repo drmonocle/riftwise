@@ -1635,7 +1635,7 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 			if i >= limit {
 				break
 			}
-			cmp := `<a href="` + langBasePath(seg) + `stats/compare?teams=` + html.EscapeString(slug+","+o.U) + `">Compare</a>`
+			cmp := `<a rel="nofollow" href="` + langBasePath(seg) + `stats/compare?teams=` + html.EscapeString(slug+","+o.U) + `">Compare</a>`
 			if o.U == "" {
 				cmp = "–"
 			}

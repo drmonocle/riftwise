@@ -52,7 +52,7 @@ export const ChangelogPage: React.FC<{ onOpenUrl?: (url: string) => void }> = ({
           <li>
             <strong className="text-rw-text">{tl("OBS stream overlay")} &amp; {tl("Embed")}</strong> —{" "}
             {tl("Create live matchup, player spotlight, 5-player roster and power rankings widgets for OBS Browser Sources or <iframe> embeds.")}{" "}
-            <a href={`${BASE}embed?studio=1`} target="_blank" rel="noopener noreferrer" className="text-rw-accent hover:underline font-semibold">
+            <a href={`${BASE}embed?studio=1`} target="_blank" rel="nofollow noopener noreferrer" className="text-rw-accent hover:underline font-semibold">
               {tl("Embed / OBS")} →
             </a>
           </li>

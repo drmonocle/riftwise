@@ -5,13 +5,20 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Allow: /api/push/schedule
 Disallow: /*?*
 Allow: /match/*?g=
+Allow: /*/match/*?g=
+Allow: /stats/data?year=
+Allow: /*/stats/data?year=
 Allow: /*.css?*
 Allow: /*.js?*
 Allow: /*.png?*
+Allow: /*.jpg?*
 Allow: /*.svg?*
 Allow: /*.webp?*
 Allow: /*.ico?*
+Allow: /*.woff2?*
+Allow: /*.webmanifest?*
 
 Sitemap: https://riftwise.gg/sitemap.xml

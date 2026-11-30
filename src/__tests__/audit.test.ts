@@ -147,3 +147,72 @@ describe("tab addresses", () => {
     expect(parseHubPath("/schedule", "")).toBeNull();
   });
 });
+
+function robotsAllowed(robotsTxt: string, pathAndQuery: string): boolean {
+  let inStar = false;
+  const rules: { allow: boolean; pattern: string }[] = [];
+  for (const raw of robotsTxt.split(/\r?\n/)) {
+    const line = raw.replace(/#.*$/, "").trim();
+    if (!line) continue;
+    const colon = line.indexOf(":");
+    if (colon < 0) continue;
+    const key = line.slice(0, colon).trim().toLowerCase();
+    const val = line.slice(colon + 1).trim();
+    if (key === "user-agent") {
+      inStar = val === "*";
+      continue;
+    }
+    if (!inStar || (key !== "allow" && key !== "disallow") || !val) continue;
+    rules.push({ allow: key === "allow", pattern: val });
+  }
+  let bestLen = -1;
+  let bestAllow = true;
+  for (const r of rules) {
+    const ended = r.pattern.endsWith("$");
+    const core = ended ? r.pattern.slice(0, -1) : r.pattern;
+    const escaped = core.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+    const re = new RegExp(`^${escaped}${ended ? "$" : ""}`);
+    if (re.test(pathAndQuery)) {
+      const n = r.pattern.length;
+      if (n > bestLen || (n === bestLen && r.allow)) {
+        bestLen = n;
+        bestAllow = r.allow;
+      }
+    }
+  }
+  return bestAllow;
+}
+
+describe("robots.txt crawl rules", () => {
+  const robotsFiles = import.meta.glob("../../web/robots.txt", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
+  const robotsTxt = robotsFiles["../../web/robots.txt"];
+  it("allows canonical pages, schedule JSON, localized game params, year data links, and static assets", () => {
+    expect(robotsTxt).toContain("Allow: /api/push/schedule");
+    for (const u of [
+      "/",
+      "/team/t1",
+      "/api/push/schedule",
+      "/match/worlds-2025-finals-1?g=5",
+      "/ko/match/worlds-2025-finals-1?g=5",
+      "/stats/data?year=2018",
+      "/es/stats/data?year=2018",
+      "/og/home.png?v=3",
+      "/icon-512.png?v=2",
+    ]) {
+      expect(robotsAllowed(robotsTxt, u), u).toBe(true);
+    }
+  });
+  it("disallows private API endpoints and open filter query permutations", () => {
+    for (const u of [
+      "/api/push/usage",
+      "/api/push/subscribe",
+      "/api/sync/me",
+      "/stats/compare?teams=t1,geng",
+      "/stats/finder?champ=azir",
+      "/champion/ahri?role=Mid",
+      "/?q=faker",
+    ]) {
+      expect(robotsAllowed(robotsTxt, u), u).toBe(false);
+    }
+  });
+});

@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -251,10 +252,20 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 		}
 	}
 
-	// 7. Team sub-tab SSR + OpenSearch + extended sitemaps
+	// 7. Team sub-tab SSR + nofollow query links + OpenSearch + extended sitemaps
 	t1m := get(s, "/riftwise/team/t1/matches").Body.String()
-	if !strings.Contains(t1m, `Head-to-Head vs Opponents`) || !strings.Contains(t1m, `<a href="/stats/compare?teams=t1,optic-gaming">Compare</a>`) {
+	if !strings.Contains(t1m, `Head-to-Head vs Opponents`) || !strings.Contains(t1m, `<a rel="nofollow" href="/stats/compare?teams=t1,optic-gaming">Compare</a>`) {
 		t.Error("t1/matches SSR missing head-to-head")
+	}
+	reQueryAnchor := regexp.MustCompile(`<a\b[^>]*\bhref="(/[^"]*\?[^"]*)"[^>]*>`)
+	reNofollow := regexp.MustCompile(`\brel="[^"]*\bnofollow\b`)
+	for _, p := range []string{"/riftwise/", "/riftwise/team/t1", "/riftwise/team/t1/matches", "/riftwise/ko/team/t1", "/riftwise/player/faker", "/riftwise/tournament/worlds-2025-main-event"} {
+		body := get(s, p).Body.String()
+		for _, m := range reQueryAnchor.FindAllStringSubmatch(body, -1) {
+			if !reNofollow.MatchString(m[0]) {
+				t.Errorf("%s has dofollow query link %s", p, m[0])
+			}
+		}
 	}
 	osRec := httptest.NewRecorder()
 	s.serveOpenSearchHTTPForTest(osRec)
