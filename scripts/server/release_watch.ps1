@@ -245,6 +245,8 @@ try {
     Get-ChildItem "$scripts\*.py" | Copy-Item -Destination $bak -Force
     $live.stats = $bak
     Copy-Item "$repo\scripts\stats\*.py" $scripts -Force
+    $nowUtc = [datetime]::UtcNow
+    Get-ChildItem "$scripts\*.py" -File -ErrorAction SilentlyContinue | ForEach-Object { $_.LastWriteTimeUtc = $nowUtc }
     Log "stats scripts installed (the old ones are in $bak)"
   }
 
@@ -281,10 +283,14 @@ try {
   Status 'installed' 'done'
   Log "v$target is live"
   $latestStats = Read-Json 'C:\inetpub\wwwroot\riftwise\stats\latest.json'
-  $latestBuilt = [datetime]::MinValue
-  if ($latestStats -and $latestStats.built) { try { $latestBuilt = [datetime]::Parse("$($latestStats.built)").ToUniversalTime() } catch { } }
-  $newestPy = (Get-ChildItem "$scripts\*.py" -ErrorAction SilentlyContinue | Measure-Object LastWriteTimeUtc -Maximum).Maximum
-  if ($changed.Count -or ($newestPy -and $newestPy -gt $latestBuilt)) { Start-StatsBuild }
+  $latestStarted = [datetime]::MinValue
+  if ($latestStats -and $latestStats.version -match '^\d{14}$') {
+    try { $latestStarted = [datetime]::ParseExact($latestStats.version, 'yyyyMMddHHmmss', [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AssumeUniversal).ToUniversalTime() } catch { }
+  } elseif ($latestStats -and $latestStats.built) {
+    try { $latestStarted = [datetime]::Parse("$($latestStats.built)").ToUniversalTime() } catch { }
+  }
+  $newestPy = (Get-ChildItem "$scripts\*.py", "$scripts\bak-*" -ErrorAction SilentlyContinue | Measure-Object LastWriteTimeUtc -Maximum).Maximum
+  if ($changed.Count -or ($newestPy -and $newestPy -gt $latestStarted)) { Start-StatsBuild }
 } catch {
   $err = $_.Exception.Message
   Log "FAILED at '$step': $err"

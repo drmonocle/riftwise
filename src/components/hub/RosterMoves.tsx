@@ -337,7 +337,7 @@ export const RosterMoves: React.FC = () => {
         </div>
       </div>
       <p className="text-[11px] text-rw-muted">
-        {tl("Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.", {
+        {tl("Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.", {
           date: fmtDate(moves.data.since),
         })}
       </p>
@@ -614,7 +614,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
               {tab === "moves" ? (
                 <div className={`${card} space-y-2`}>
                   <p className="text-[11px] text-rw-muted">
-                    {tl("Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.", {
+                    {tl("Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.", {
                       date: fmtDate(data.since),
                     })}
                   </p>

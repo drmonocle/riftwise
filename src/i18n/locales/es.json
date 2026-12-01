@@ -1788,7 +1788,7 @@
   "With {name}": "Con {name}",
   "None of the latest games used it.": "Ninguna de las últimas partidas lo usó.",
   "Roster moves": "Cambios de plantilla",
-  "Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.": "Jugadores que empezaron a jugar en un club nuevo desde el {date}, los más recientes primero. Un cambio aparece cuando el jugador ya ha jugado con el club nuevo.",
+  "Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.": "Traspasos de club y fichajes de pretemporada desde el {date}, del más reciente al más antiguo, con la valoración media reciente de RiftWise de cada jugador.",
   "No moves in the top leagues yet. See every league.": "Aún no hay cambios en las ligas principales. Mira todas las ligas.",
   "Show {n} more": "Ver {n} más",
   "By pick order": "Por orden de pick",

@@ -36,7 +36,7 @@ import (
 )
 
 const (
-	version  = "1.6.44" // the app's version (package.json; npm run set-version), reported by the health check
+	version  = "1.6.45" // the app's version (package.json; npm run set-version), reported by the health check
 	basePath = "/riftwise/" // what IIS forwards here
 	perMap   = 45000        // URLs per sitemap file (the limit is 50,000)
 )
@@ -1015,8 +1015,8 @@ func (s *store) serve(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-cache")
 	if status == http.StatusOK {
-		// Browsers always revalidate HTML while Cloudflare caches clean 200 SSR shells for 1h fresh + 2h SWR.
-		w.Header().Set("CDN-Cache-Control", "public, max-age=3600, stale-while-revalidate=7200")
+		// Browsers always revalidate HTML while Cloudflare caches clean 200 SSR shells briefly (60s fresh + 120s SWR) so deploys propagate within ~1-3m.
+		w.Header().Set("CDN-Cache-Control", "public, max-age=60, stale-while-revalidate=120")
 	}
 	w.WriteHeader(status)
 	if r.Method != http.MethodHead {

@@ -1788,7 +1788,7 @@
   "With {name}": "{name}あり",
   "None of the latest games used it.": "最近の試合では使われていません。",
   "Roster moves": "移籍・ロスター変更",
-  "Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.": "{date}以降に新しいチームでプレーし始めた選手、新しい順。新チームで試合に出てから表示されます。",
+  "Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.": "{date}以降の移籍・オフシーズン加入一覧（新しい順）。各選手の直近の平均RiftWise評価を表示します。",
   "No moves in the top leagues yet. See every league.": "主要リーグの移籍はまだありません。すべてのリーグを見てください。",
   "Show {n} more": "さらに{n}件表示",
   "By pick order": "ピック順別",

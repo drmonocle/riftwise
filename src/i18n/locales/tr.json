@@ -1788,7 +1788,7 @@
   "With {name}": "{name} ile",
   "None of the latest games used it.": "Son oyunların hiçbiri bunu kullanmadı.",
   "Roster moves": "Kadro değişiklikleri",
-  "Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.": "{date} tarihinden beri yeni bir kulüpte oynamaya başlayan oyuncular, en yenisi önce. Bir transfer, oyuncu yeni kulübünde maça çıktıktan sonra görünür.",
+  "Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.": "{date} tarihinden bu yana kulüp transferleri ve sezon dışı imzalar (en yeniler üstte) ve her oyuncunun son dönem ortalama RiftWise puanı.",
   "No moves in the top leagues yet. See every league.": "Üst liglerde henüz transfer yok. Tüm liglere bak.",
   "Show {n} more": "{n} tane daha göster",
   "By pick order": "Seçim sırasına göre",

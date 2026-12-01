@@ -1788,7 +1788,7 @@
   "With {name}": "使用 {name}",
   "None of the latest games used it.": "最近的比赛都没有使用它。",
   "Roster moves": "阵容变动",
-  "Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.": "自 {date} 起开始为新俱乐部比赛的选手，最新的在前。选手为新俱乐部出场后才会显示。",
+  "Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.": "{date} 以来的俱乐部转会与休赛期签约（最新在前），并附每位选手近期的平均 RiftWise 评分。",
   "No moves in the top leagues yet. See every league.": "顶级赛区还没有变动。查看所有赛区。",
   "Show {n} more": "再显示 {n} 条",
   "By pick order": "按选用顺序",

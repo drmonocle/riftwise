@@ -1788,7 +1788,7 @@
   "With {name}": "Có {name}",
   "None of the latest games used it.": "Không ván gần đây nào dùng nó.",
   "Roster moves": "Chuyển nhượng",
-  "Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.": "Tuyển thủ bắt đầu thi đấu cho đội mới từ {date}, mới nhất trước. Một lần chuyển chỉ hiện khi tuyển thủ đã thi đấu cho đội mới.",
+  "Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.": "Các thương vụ chuyển nhượng và ký hợp đồng tiền mùa giải từ {date}, mới nhất trước, kèm điểm RiftWise trung bình gần đây của từng tuyển thủ.",
   "No moves in the top leagues yet. See every league.": "Chưa có chuyển nhượng ở các giải hàng đầu. Xem mọi giải.",
   "Show {n} more": "Xem thêm {n}",
   "By pick order": "Theo thứ tự chọn",

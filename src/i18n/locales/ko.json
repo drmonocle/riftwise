@@ -1788,7 +1788,7 @@
   "With {name}": "{name} 사용",
   "None of the latest games used it.": "최근 경기 중 이 조합을 사용한 세트가 없어요.",
   "Roster moves": "로스터 이동",
-  "Players who started playing for a new club since {date}, newest first. A move shows once the player has played for the new club.": "{date} 이후 새 팀에서 뛰기 시작한 선수예요 (최신순). 새 팀에서 경기를 뛴 뒤에 표시돼요.",
+  "Club transfers and offseason signings since {date}, newest first, with each player's recent average RiftWise rating.": "{date} 이후 팀 이적 및 스토브리그 영입 내역(최신순)과 각 선수의 최근 평균 RiftWise 평점입니다.",
   "No moves in the top leagues yet. See every league.": "주요 리그의 이적은 아직 없어요. 전체 리그를 확인해 보세요.",
   "Show {n} more": "{n}개 더 보기",
   "By pick order": "픽 순서별",
