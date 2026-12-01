@@ -45,6 +45,20 @@ export function isContractExpiringSoon(dateStr?: string | null, nowMs = Date.now
   return targetMs - todayMs <= 90 * 86_400_000;
 }
 
+/** True when a YYYY-MM-DD contract end date falls within the Expiring Contracts window (current or next calendar year). */
+export function isContractInExpiringWindow(dateStr?: string | null, nowMs = Date.now()): boolean {
+  if (!dateStr) return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (!m) return false;
+  const now = new Date(nowMs);
+  const yr = Number(m[1]);
+  const curYr = now.getUTCFullYear();
+  if (yr < curYr || yr > curYr + 1) return false;
+  const targetMs = Date.UTC(yr, Number(m[2]) - 1, Number(m[3]));
+  const todayMs = Date.UTC(curYr, now.getUTCMonth(), now.getUTCDate());
+  return targetMs >= todayMs;
+}
+
 export const fmtUsd = (n: number) => n.toLocaleString(locale(), { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 /** $10,694,021 -> "$10.7M" (in the reader's language), where a big number has little room */
 export const fmtUsdShort = (n: number) => n.toLocaleString(locale(), { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });

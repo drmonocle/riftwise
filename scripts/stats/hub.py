@@ -2311,6 +2311,19 @@ def build(ctx) -> dict:
         "sup": "Support", "supp": "Support", "support": "Support",
     }
 
+    STAFF_BIO_TOKENS = (
+        "coach", "analyst", "manager", "owner", "streamer",
+        "caster", "broadcast", "journalist", "staff", "creator", "director", "founder",
+    )
+
+    def _is_staff_bio_role(raw_role):
+        """True when a Leaguepedia Players.Role explicitly marks non-playing staff/talent/ownership."""
+        s = (raw_role or "").strip()
+        if not s or _norm_role(s) is not None:
+            return False
+        low = s.lower()
+        return any(tok in low for tok in STAFF_BIO_TOKENS)
+
     def _norm_role(*raw_vals):
         for raw in raw_vals:
             if not raw:
@@ -2415,6 +2428,7 @@ def build(ctx) -> dict:
             continue
         bio_p = lp_player.get(pg_p) or {}
         is_ret = bool(bio_p.get("IsRetired"))
+        is_staff_bio = _is_staff_bio_role(bio_p.get("Role"))
         last_on_fid = {}
         last_g_all = ""
         for tv in p_obj["teams"].values():
@@ -2425,7 +2439,7 @@ def build(ctx) -> dict:
                 last_on_fid[tv["fid"]] = to_v
 
         lp_fid = lp_tn = lp_tu = None
-        if not is_ret and bio_p.get("Team"):
+        if not is_ret and not is_staff_bio and bio_p.get("Team"):
             lp_fid, lp_tn, lp_tu = _resolve_rc_team(bio_p["Team"], today)
 
         # Resolve current active team cleanly
@@ -2444,7 +2458,7 @@ def build(ctx) -> dict:
                     is_sub_c = 1 if bio_p.get("IsSubstitute") else (ev_lp[4] if ev_lp and ev_lp[1] == "join" else 0)
                     j_dt = ev_lp[0] if ev_lp and ev_lp[1] == "join" else last_on_fid.get(lp_fid, "")
                     chosen = (lp_fid, lp_tn, lp_tu, role_c, is_sub_c, j_dt)
-            elif last_rc and last_rc[1] == "join" and last_rc[0] >= rc_cut_180:
+            elif last_rc and last_rc[1] == "join" and last_rc[0] >= rc_cut_180 and (not is_staff_bio or last_rc[6]):
                 role_c = last_rc[6] or _norm_role(bio_p.get("Role")) or p_obj["roles"].most_common(1)[0][0]
                 chosen = (last_rc[3], last_rc[4], last_rc[5], role_c, last_rc[7], last_rc[0])
             elif last_rc and last_rc[1] == "leave" and last_rc[0] >= last_g_all:
@@ -2677,6 +2691,8 @@ def build(ctx) -> dict:
                         if pg not in used_starters
                         and pg not in departed_from[fid]
                         and pg not in free_agent_since
+                        and not (lp_player.get(pg) or {}).get("IsRetired")
+                        and not _is_staff_bio_role((lp_player.get(pg) or {}).get("Role"))
                         and (pg not in active_team_of or active_team_of[pg][0] == fid)
                         and ctx.team_roles[fid].get(pg)
                         and ctx.team_roles[fid][pg].most_common(1)[0][0] == role_s
@@ -2690,6 +2706,8 @@ def build(ctx) -> dict:
                 pg for pg in (year_pages or {})
                 if pg not in departed_from[fid]
                 and pg not in free_agent_since
+                and not (lp_player.get(pg) or {}).get("IsRetired")
+                and not _is_staff_bio_role((lp_player.get(pg) or {}).get("Role"))
                 and (pg not in active_team_of or active_team_of[pg][0] == fid)
             } | {pg_s for pg_s, _, _, _ in signed_for_fid}
             for pg in c_pages:
@@ -2781,11 +2799,12 @@ def build(ctx) -> dict:
         last_date = teams_sorted[0][1]["to"] if teams_sorted else ""
         sm = p["stat_min"]
         bio = lp_player.get(page) or {}
+        is_staff_p = _is_staff_bio_role(bio.get("Role"))
         act_team = active_team_of.get(page)
         if act_team:
             club = act_team[1]
             club_u = act_team[2]
-        elif page in free_agent_since or bio.get("IsRetired"):
+        elif page in free_agent_since or bio.get("IsRetired") or is_staff_p:
             club = ""
             club_u = None
         else:
@@ -2923,7 +2942,7 @@ def build(ctx) -> dict:
                     }
         roster_moves.extend(player_moves_by_to.values())
         ct_raw = (bio.get("Contract") or "").strip()[:10]
-        if (not bio.get("IsRetired") and club and "national team" not in club.lower()
+        if (not bio.get("IsRetired") and not is_staff_p and club and "national team" not in club.lower()
                 and p["g"] >= 15 and (last_date or "")[:4] >= str(int(today[:4]) - 1)
                 and re.match(r"^\d{4}-\d{2}-\d{2}$", ct_raw) and ct_raw >= today):
             ct_yr = int(ct_raw[:4])

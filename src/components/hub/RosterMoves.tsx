@@ -624,7 +624,21 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                         <MoveListItem key={`${m.u}-${m.d}`} m={m} idx={idx} list={filteredMoves} leagueNames={leagueNames} />
                       ))}
                       {!filteredMoves.length && (
-                        <li className="py-2 text-rw-muted">{tl("No moves in the top leagues yet. See every league.")}</li>
+                        <li className="py-2 text-rw-muted flex flex-wrap items-center gap-2">
+                          <span>{tl("No moves in the top leagues yet. See every league.")}</span>
+                          {(leagueFilter || roleFilter || search.trim()) && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSearch("");
+                                navigateHub({ kind: "moves" }, { replace: true });
+                              }}
+                              className="text-rw-accent hover:underline font-semibold"
+                            >
+                              {tl("Clear filters")}
+                            </button>
+                          )}
+                        </li>
                       )}
                     </ul>
                   </div>
@@ -727,7 +741,21 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                       </tbody>
                     </STable>
                   ) : (
-                    <p className="text-xs text-rw-muted py-4">{tl("No expiring contracts match those filters.")}</p>
+                    <div className="text-xs text-rw-muted py-4 flex flex-wrap items-center gap-2">
+                      <span>{tl("No expiring contracts match those filters.")}</span>
+                      {(leagueFilter || roleFilter || yearFilter || search.trim() || scope === "all") && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSearch("");
+                            navigateHub({ kind: "moves", query: "tab=contracts" }, { replace: true });
+                          }}
+                          className="text-rw-accent hover:underline font-semibold"
+                        >
+                          {tl("Clear filters")}
+                        </button>
+                      )}
+                    </div>
                   )}
                   {filteredExpiring.length > shown && (
                     <button type="button" onClick={() => setShown((n) => n + STEP)} className="text-xs text-rw-accent hover:underline font-semibold">

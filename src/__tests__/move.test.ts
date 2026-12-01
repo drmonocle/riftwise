@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
-import { isContractExpiringSoon } from "../components/hub/ui";
+import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
 
 // What lolworlds.com/riftwise/move.html puts after #import= (base64url of the UTF-8 JSON)
 const pack = (o: Record<string, string>) =>
@@ -92,5 +92,17 @@ describe("isContractExpiringSoon", () => {
     expect(isContractExpiringSoon("2027-11-19", nov30)).toBe(false);
     expect(isContractExpiringSoon("", nov30)).toBe(false);
     expect(isContractExpiringSoon(null, nov30)).toBe(false);
+  });
+});
+
+describe("isContractInExpiringWindow", () => {
+  it("matches contracts ending in the current or next calendar year without dead-end future links", () => {
+    const dec1 = Date.UTC(2026, 11, 1);
+    expect(isContractInExpiringWindow("2026-12-15", dec1)).toBe(true);
+    expect(isContractInExpiringWindow("2027-11-19", dec1)).toBe(true);
+    expect(isContractInExpiringWindow("2028-11-20", dec1)).toBe(false);
+    expect(isContractInExpiringWindow("2029-11-19", dec1)).toBe(false);
+    expect(isContractInExpiringWindow("2026-11-20", dec1)).toBe(false);
+    expect(isContractInExpiringWindow("", dec1)).toBe(false);
   });
 });

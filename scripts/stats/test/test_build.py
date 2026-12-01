@@ -267,6 +267,8 @@ def offseason_roster_check() -> str:
         # 2) Peyz contract valid future; Keria contract expired in the past (must be excluded)
         con.execute("UPDATE lp_players SET Team = 'T1', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Peyz'", (t_exp_future,))
         con.execute("UPDATE lp_players SET Team = 'T1', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Keria'", (t_exp_past,))
+        # 3) ShowMaker bio set to Coach on T1 with future contract (must NOT leak into starters, contracts, or expiring)
+        con.execute("UPDATE lp_players SET Team = 'T1', Role = 'Coach', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'ShowMaker'", (t_exp_future,))
         con.executemany(
             "INSERT INTO lp_roster_changes VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             [
@@ -309,6 +311,8 @@ def offseason_roster_check() -> str:
             return "Staff-only move leaked into moves.json"
         if any(e.get("u") == "keria" for e in mv.get("expiring") or []):
             return "Expired past contract (Keria) leaked into moves.json expiring"
+        if any(e.get("u") == "showmaker" for e in mv.get("expiring") or []):
+            return "Staff/Coach bio (ShowMaker) leaked into moves.json expiring"
 
         with open(os.path.join(hub_dir, "team", "dplus-kia.json"), encoding="utf-8") as f:
             dk = json.load(f)
@@ -331,6 +335,8 @@ def offseason_roster_check() -> str:
             return f"expected Peyz Bot + Faker Mid on T1 starters, got {t1.get('starters')}"
         if (t1.get("contracts") or {}).get("peyz") != t_exp_future or "keria" in (t1.get("contracts") or {}):
             return f"unexpected T1 contracts filtering: {t1.get('contracts')}"
+        if "showmaker" in (t1.get("contracts") or {}) or any(u == "showmaker" for _, u, _ in (t1.get("starters") or [])):
+            return f"Staff/Coach bio (ShowMaker) leaked into T1 starters/contracts: {t1.get('starters')} / {t1.get('contracts')}"
 
         with open(os.path.join(hub_dir, "player", "chovy.json"), encoding="utf-8") as f:
             ch = json.load(f)

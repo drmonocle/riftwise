@@ -20,7 +20,7 @@ import { PeriodPicker, QuickPeriods, TeamPeriodStats, playstyleTags } from "./Pe
 import { PeriodKey, inPeriod, latestYearRow, matchesPeriodEvent, periodOptions, teamAgg, teamRowRef } from "../../hub/period";
 import { TeamRanks } from "./Ranks";
 import { OwnStorylines } from "./Storylines";
-import { CaptureContext, card, ChampIcon, ChampLink, EventLink, fmtDate, fmtNum, fmtUsd, fmtUsdShort, HubLink, isContractExpiringSoon, isFresh, Loading, Page, PlayerLink, PlayerPhoto, ratingTextClass, RevealButton, Section, Stat, td, TeamLink, TeamLogo, th, useHidden, useHiddenCheck, useLoad, usePageTitle, PhotosLink, FollowFeeds } from "./ui";
+import { CaptureContext, card, ChampIcon, ChampLink, EventLink, fmtDate, fmtNum, fmtUsd, fmtUsdShort, HubLink, isContractExpiringSoon, isContractInExpiringWindow, isFresh, Loading, Page, PlayerLink, PlayerPhoto, ratingTextClass, RevealButton, Section, Stat, td, TeamLink, TeamLogo, th, useHidden, useHiddenCheck, useLoad, usePageTitle, PhotosLink, FollowFeeds } from "./ui";
 import { Sparkline } from "./Sparkline";
 import { TeamOpponentsChart, WinBar } from "./OpponentChart";
 import { TeamFormAndSideCard } from "./VisualAnalytics";
@@ -32,6 +32,32 @@ import { EntityHero, heroBtn, heroLink } from "./EntityHero";
 import { useTeamLogo } from "../../hub/riotCatalog";
 
 const select = "bg-rw-bg border border-rw-border rounded-lg px-2 py-1 text-xs text-rw-text";
+
+const ContractBadge: React.FC<{ ct: string; playerQuery: string }> = ({ ct, playerQuery }) => {
+  const ctExpiredSoon = isContractExpiringSoon(ct);
+  const label = `'${ct.slice(2, 4)}`;
+  const title = tl("Contract until {date}", { date: fmtDate(ct) });
+  if (isContractInExpiringWindow(ct)) {
+    return (
+      <HubLink
+        to={{ kind: "moves", query: `tab=contracts&q=${encodeURIComponent(playerQuery)}` }}
+        title={title}
+        className={`text-[10px] font-mono tabular-nums px-1 rounded border leading-4 ${
+          ctExpiredSoon
+            ? "border-rw-accent/45 bg-rw-accent/10 text-rw-accent hover:border-rw-accent"
+            : "border-rw-border text-rw-muted hover:text-rw-text hover:border-rw-accent/40"
+        }`}
+      >
+        {label}
+      </HubLink>
+    );
+  }
+  return (
+    <span title={title} className="text-[10px] font-mono tabular-nums px-1 rounded border leading-4 border-rw-border text-rw-muted">
+      {label}
+    </span>
+  );
+};
 
 /** The tabs' names (the address says the key: /team/t1/matches) */
 const TAB_LABEL: Record<string, string> = {
@@ -373,7 +399,6 @@ const TeamView: React.FC<{
               <span className="text-rw-accent font-semibold whitespace-nowrap">{tl("Current")}</span>
               {t.starters.map(([sn, su, sr]) => {
                 const ct = t.contracts?.[su];
-                const ctExpiredSoon = isContractExpiringSoon(ct);
                 const isNewSigning = !latestSlugs.has(su);
                 return (
                   <span key={su + sr} className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -387,19 +412,7 @@ const TeamView: React.FC<{
                         {tl("Signed")}
                       </span>
                     )}
-                    {ct && (
-                      <HubLink
-                        to={{ kind: "moves", query: `tab=contracts&q=${encodeURIComponent(su)}` }}
-                        title={tl("Contract until {date}", { date: fmtDate(ct) })}
-                        className={`text-[10px] font-mono tabular-nums px-1 rounded border leading-4 ${
-                          ctExpiredSoon
-                            ? "border-rw-accent/45 bg-rw-accent/10 text-rw-accent hover:border-rw-accent"
-                            : "border-rw-border text-rw-muted hover:text-rw-text hover:border-rw-accent/40"
-                        }`}
-                      >
-                        &apos;{ct.slice(2, 4)}
-                      </HubLink>
-                    )}
+                    {ct && <ContractBadge ct={ct} playerQuery={su} />}
                     <PhotosLink q={sn} iconOnly className="text-rw-muted hover:text-rw-accent" />
                   </span>
                 );
@@ -446,7 +459,6 @@ const TeamView: React.FC<{
                 const pSlug = p.u || resolvePlayerSlug(p.n);
                 const pRoleStatsQ = `p=y${yr.y}&team=${encodeURIComponent(t.u)}`;
                 const ct = yr.y === t.roster[0]?.y && p.u ? t.contracts?.[p.u] : undefined;
-                const ctExpiredSoon = isContractExpiringSoon(ct);
                 return (
                 <span key={p.n + i} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   {i > 0 && !overview && <span className="text-rw-muted/60 mr-0.5">·</span>}
@@ -465,19 +477,7 @@ const TeamView: React.FC<{
                   ) : (
                     <span className="text-rw-muted">{roleName(p.r)}</span>
                   )}
-                  {ct && (
-                    <HubLink
-                      to={{ kind: "moves", query: `tab=contracts&q=${encodeURIComponent(p.u || p.n)}` }}
-                      title={tl("Contract until {date}", { date: fmtDate(ct) })}
-                      className={`text-[10px] font-mono tabular-nums px-1 rounded border leading-4 ${
-                        ctExpiredSoon
-                          ? "border-rw-accent/45 bg-rw-accent/10 text-rw-accent hover:border-rw-accent"
-                          : "border-rw-border text-rw-muted hover:text-rw-text hover:border-rw-accent/40"
-                      }`}
-                    >
-                      &apos;{ct.slice(2, 4)}
-                    </HubLink>
-                  )}
+                  {ct && <ContractBadge ct={ct} playerQuery={p.u || p.n} />}
                   {overview && <PhotosLink q={p.n} iconOnly className="text-rw-muted hover:text-rw-accent" />}
                 </span>
                 );
