@@ -21,6 +21,21 @@ function Say($msg) {
 }
 
 try {
+    $movesScript = "C:\Sites\riftwise-build\scripts\refresh_moves.ps1"
+    $movesLive = "C:\inetpub\wwwroot\riftwise\stats\moves-live.json"
+    $latestJson = "C:\inetpub\wwwroot\riftwise\stats\latest.json"
+    if ((Test-Path $movesScript) -and (Test-Path $latestJson) -and -not (Test-Path (Join-Path $Data "pro_games_catalog.db-journal"))) {
+        try {
+            $mlTime = if (Test-Path $movesLive) { (Get-Item $movesLive).LastWriteTime } else { [datetime]::MinValue }
+            $srcMax = (Get-Item $movesScript, $latestJson, (Join-Path $Data "pro_games_catalog.db") -ErrorAction SilentlyContinue | Measure-Object LastWriteTime -Maximum).Maximum
+            if (-not (Test-Path $movesLive) -or ($srcMax -and $srcMax -gt $mlTime)) {
+                & $movesScript
+                Say "refreshed moves-live.json"
+            }
+        } catch {
+            Say "moves-live warning: $($_.Exception.Message)"
+        }
+    }
     $task = Get-ScheduledTask -TaskName $Build
     if ($task.State -eq "Running") { exit 0 }
     foreach ($w in $Writers) {

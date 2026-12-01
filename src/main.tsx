@@ -10,7 +10,7 @@ import { applyTheme } from "./theme";
 import { importMovedSettings } from "./move";
 import { STARTED_ON_HUB, URL_LANG, currentHubRoute } from "./hub/route";
 import { prefetchHubFile } from "./hub/slugs";
-import { prefetch } from "./stats";
+import { loadLiveMoves, prefetch } from "./stats";
 import { preloadDDragon } from "./hub/ddragon";
 import { preloadPageCode } from "./components/hub/pageCode";
 
@@ -45,7 +45,7 @@ const HUB_KIND_PREFETCH: Partial<Record<string, string[]>> = {
   patches: ["hub/patches.json"],
   teams: ["hub/search/teams.json", "hub/leagues.json"],
   players: ["hub/search/players.json", "hub/search/teams.json", "hub/leagues.json"],
-  moves: ["hub/moves.json", "hub/leagues.json"],
+  moves: ["hub/leagues.json"],
   items: ["hub/items/index.json"],
   leaders: ["hub/leagues.json", "hub/alias.json"],
   best: ["hub/best/index.json", "hub/best/all.json", "hub/leagues.json", "hub/alias.json"],
@@ -74,6 +74,7 @@ if (IS_WEB && !overlay && STARTED_ON_HUB) {
   const slugFile = prefetchHubFile(r);
   const files = [...(HUB_KIND_PREFETCH[r.kind] || []), ...(slugFile ? [slugFile] : [])];
   if (files.length > 0) prefetch(files);
+  if (r.kind === "moves") loadLiveMoves("hub/moves.json").catch(() => {});
   picturePage =
     HUB_ENTITY_KINDS.has(r.kind) ||
     r.kind === "home" ||

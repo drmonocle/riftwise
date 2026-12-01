@@ -873,6 +873,26 @@ func (s *store) readHubJSON(ver, rel string, out any) bool {
 	return json.Unmarshal(b, out) == nil
 }
 
+func (s *store) movesLiveStamp() int64 {
+	if s.stats == "" {
+		return 0
+	}
+	fi, err := os.Stat(filepath.Join(s.stats, "moves-live.json"))
+	if err != nil {
+		return 0
+	}
+	return fi.ModTime().UnixNano()
+}
+
+func (s *store) readMovesJSON(ver string, out any) bool {
+	if s.stats != "" {
+		if b, err := os.ReadFile(filepath.Join(s.stats, "moves-live.json")); err == nil && json.Unmarshal(b, out) == nil {
+			return true
+		}
+	}
+	return s.readHubJSON(ver, "moves.json", out)
+}
+
 // enrichEntityMeta refines English entity <title> and <meta name="description"> to match high-volume search
 // queries ("OpTic Gaming LoL", "OPT LoL", "Faker T1 LoL", "LCK LoL") while keeping <= maxTitle chars (no "…").
 // Applies only when the entity's JSON exists in stats/<ver>/hub/, preserving all synthetic unit fixtures in pages_test.go.
@@ -1062,6 +1082,9 @@ func (s *store) buildSSR(seg, lang string, parts []string, title, desc, canonica
 	ver := s.version
 	s.mu.RUnlock()
 	key := seg + "|" + strings.Join(parts, "/") + "|" + title
+	if parts[0] == "" || (parts[0] == "stats" && len(parts) > 1 && parts[1] == "moves") {
+		key += fmt.Sprintf("|ml:%d", s.movesLiveStamp())
+	}
 	return s.cachedSSR(ver, key, func() ssrResult {
 		switch {
 		case parts[0] == "":
@@ -1412,7 +1435,7 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 				Ct string `json:"ct"`
 			} `json:"expiring"`
 		}
-		if !s.readHubJSON(ver, "moves.json", &mv) {
+		if !s.readMovesJSON(ver, &mv) {
 			return res
 		}
 		base := langBasePath(seg)

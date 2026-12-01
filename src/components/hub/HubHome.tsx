@@ -735,8 +735,12 @@ const EventNow: React.FC<{ intl?: Match; schedule?: Match[]; settings?: AppSetti
   const offSeason = !ev && running.length === 0;
   const reigning = useLoad(() => (offSeason ? statsReigning() : Promise.resolve([])), [offSeason]);
   const offMoves = useLoad(
-    () => (offSeason && !homeData?.moves?.length ? loadMoves().catch(() => null) : Promise.resolve(null)),
-    [offSeason, Boolean(homeData?.moves?.length)],
+    () => (offSeason ? loadMoves().catch(() => null) : Promise.resolve(null)),
+    [offSeason],
+  );
+  const offLeagues = useLoad(
+    () => (offSeason ? loadLeagues().catch(() => []) : Promise.resolve([])),
+    [offSeason],
   );
   const title = ev ? `${tc("event", ev.name)} ${year}` : offSeason ? tl("{year} Champions & Stove League", { year }) : tl("Happening now");
   const open = () => {
@@ -749,13 +753,19 @@ const EventNow: React.FC<{ intl?: Match; schedule?: Match[]; settings?: AppSetti
       .filter(Boolean)
       .join(" · ");
   const spotMoves = useMemo(() => {
-    if (homeData?.moves?.length) return homeData.moves.slice(0, 4);
     const list = offMoves.data?.list || [];
-    const seen = new Set<string>();
-    return list
-      .filter((m) => m.g >= 80 && !seen.has(m.u) && (seen.add(m.u), true))
-      .slice(0, 4);
-  }, [homeData?.moves, offMoves.data]);
+    if (list.length > 0) {
+      const topSet = new Set((offLeagues.data || []).filter((l) => l.pr).map((l) => l.u));
+      const seen = new Set<string>();
+      const liveSpot = list
+        .filter((m) => (topSet.size > 0 ? Boolean(m.lu && topSet.has(m.lu)) : m.g >= 80) && !seen.has(m.u) && (seen.add(m.u), true))
+        .slice(0, 4);
+      if (liveSpot.length > 0 && liveSpot[0].d >= (homeData?.moves?.[0]?.d || "")) {
+        return liveSpot;
+      }
+    }
+    return (homeData?.moves || []).slice(0, 4);
+  }, [homeData?.moves, offMoves.data, offLeagues.data]);
   const spotExpiring = (homeData?.expiring?.length ? homeData.expiring : offMoves.data?.expiring || []).slice(0, 4);
   return (
     <section className={`${ev ? hot : card} flex flex-col gap-3`}>

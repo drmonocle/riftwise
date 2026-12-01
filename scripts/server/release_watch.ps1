@@ -282,6 +282,7 @@ try {
   if ($Rollback) { Add-Content "$root\skip.txt" $installed.version } # don't put the version just rolled back from live again
   Status 'installed' 'done'
   Log "v$target is live"
+  if (Test-Path "$build\scripts\refresh_moves.ps1") { try { & "$build\scripts\refresh_moves.ps1"; Log 'moves-live.json refreshed' } catch { Log "moves-live warning: $($_.Exception.Message)" } }
   $latestStats = Read-Json 'C:\inetpub\wwwroot\riftwise\stats\latest.json'
   $latestStarted = [datetime]::MinValue
   if ($latestStats -and $latestStats.version -match '^\d{14}$') {

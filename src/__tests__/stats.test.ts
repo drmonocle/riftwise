@@ -47,4 +47,16 @@ describe("stats loader", () => {
     vi.setSystemTime(Date.now() + 61 * 60 * 1000);
     expect(await loadStatsMeta()).toEqual({ version: "v2" });
   });
+
+  it("loads moves-live.json when available and falls back to the versioned file", async () => {
+    files["/moves-live.json"] = { since: "2026-07-03", list: [{ d: "2026-11-30", n: "Mikyx" }], expiring: [] };
+    files["/v1/hub/moves.json"] = { since: "2026-07-03", list: [{ d: "2026-10-16", n: "SanSan" }], expiring: [] };
+    const { loadLiveMoves } = await import("../stats");
+    expect(await loadLiveMoves<{ list: { n: string }[] }>("hub/moves.json")).toMatchObject({ list: [{ n: "Mikyx" }] });
+
+    vi.resetModules();
+    delete files["/moves-live.json"];
+    const mod2 = await import("../stats");
+    expect(await mod2.loadLiveMoves<{ list: { n: string }[] }>("hub/moves.json")).toMatchObject({ list: [{ n: "SanSan" }] });
+  });
 });

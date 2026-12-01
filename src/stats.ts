@@ -171,6 +171,33 @@ function fetchVersioned<T>(v: string, path: string): Promise<T> {
   return p;
 }
 
+const MOVES_LIVE_TTL_MS = 5 * 60 * 1000;
+let movesLivePromise: Promise<unknown> | null = null;
+let movesLiveAt = 0;
+
+/** Fast-refreshed offseason/roster-moves overlay; falls back cleanly to the versioned build file. */
+export function loadLiveMoves<T>(fallbackPath = "hub/moves.json"): Promise<T> {
+  if (movesLivePromise && Date.now() - movesLiveAt < MOVES_LIVE_TTL_MS) {
+    return movesLivePromise as Promise<T>;
+  }
+  movesLiveAt = Date.now();
+  const p = fetch(`${STATS_BASE}/moves-live.json`, { cache: "no-cache", signal: AbortSignal.timeout(15000) })
+    .then((r) => {
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      return r.json();
+    })
+    .then((j) => {
+      if (!j || !Array.isArray(j.list)) throw new Error("invalid moves-live payload");
+      return j as T;
+    })
+    .catch(() => {
+      if (movesLivePromise === p) movesLivePromise = null;
+      return load<T>(fallbackPath);
+    });
+  movesLivePromise = p;
+  return p;
+}
+
 /** One file of the current stats build (path inside the version folder, e.g. "hub/meta.json"). */
 export async function load<T>(path: string): Promise<T> {
   const v = await getVersion();

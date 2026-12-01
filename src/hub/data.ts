@@ -2,7 +2,7 @@
  * Stats hub data: page files and the search lists, from the stats build (rebuilt when the database changes) (stats/<version>/hub/).
  * Every page fetches only its own small file.
  */
-import { load, loadText, MissingFile, statsFileUrl } from "../stats";
+import { load, loadLiveMoves, loadText, MissingFile, statsFileUrl } from "../stats";
 import { IS_WEB, SITE_URL } from "../platform";
 import { searchAlias } from "../searchAliases";
 export { searchAlias };
@@ -727,8 +727,8 @@ export const loadLeagues = (): Promise<import("./types").LeagueRow[]> => {
   }
   return leaguesPromise;
 };
-/** roster moves of the last five months (builds from 2026-10-24 on; older builds have none) */
-export const loadMoves = () => load<import("./types").RosterMovesFile>("hub/moves.json");
+/** roster moves of the last five months (prefers fast-refreshed moves-live.json, falling back to the build file) */
+export const loadMoves = () => loadLiveMoves<import("./types").RosterMovesFile>("hub/moves.json");
 export const loadLeague = withAlias<import("./types").HubLeague>("league");
 
 /** Starts loading a hub page's file before it's opened (pointer on its link); the page then finds it ready. */
