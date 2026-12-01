@@ -20,7 +20,7 @@ import { PeriodPicker, QuickPeriods, TeamPeriodStats, playstyleTags } from "./Pe
 import { PeriodKey, inPeriod, latestYearRow, matchesPeriodEvent, periodOptions, teamAgg, teamRowRef } from "../../hub/period";
 import { TeamRanks } from "./Ranks";
 import { OwnStorylines } from "./Storylines";
-import { CaptureContext, card, ChampIcon, ChampLink, EventLink, fmtDate, fmtNum, fmtUsd, fmtUsdShort, HubLink, isFresh, Loading, Page, PlayerLink, PlayerPhoto, ratingTextClass, RevealButton, Section, Stat, td, TeamLink, TeamLogo, th, useHidden, useHiddenCheck, useLoad, usePageTitle, PhotosLink, FollowFeeds } from "./ui";
+import { CaptureContext, card, ChampIcon, ChampLink, EventLink, fmtDate, fmtNum, fmtUsd, fmtUsdShort, HubLink, isContractExpiringSoon, isFresh, Loading, Page, PlayerLink, PlayerPhoto, ratingTextClass, RevealButton, Section, Stat, td, TeamLink, TeamLogo, th, useHidden, useHiddenCheck, useLoad, usePageTitle, PhotosLink, FollowFeeds } from "./ui";
 import { Sparkline } from "./Sparkline";
 import { TeamOpponentsChart, WinBar } from "./OpponentChart";
 import { TeamFormAndSideCard } from "./VisualAnalytics";
@@ -373,7 +373,7 @@ const TeamView: React.FC<{
               <span className="text-rw-accent font-semibold whitespace-nowrap">{tl("Current")}</span>
               {t.starters.map(([sn, su, sr]) => {
                 const ct = t.contracts?.[su];
-                const ctExpiredSoon = ct ? ct.slice(0, 4) <= String(new Date().getFullYear()) : false;
+                const ctExpiredSoon = isContractExpiringSoon(ct);
                 const isNewSigning = !latestSlugs.has(su);
                 return (
                   <span key={su + sr} className="inline-flex items-center gap-1.5 whitespace-nowrap">
@@ -446,7 +446,7 @@ const TeamView: React.FC<{
                 const pSlug = p.u || resolvePlayerSlug(p.n);
                 const pRoleStatsQ = `p=y${yr.y}&team=${encodeURIComponent(t.u)}`;
                 const ct = yr.y === t.roster[0]?.y && p.u ? t.contracts?.[p.u] : undefined;
-                const ctExpiredSoon = ct ? ct.slice(0, 4) <= String(new Date().getFullYear()) : false;
+                const ctExpiredSoon = isContractExpiringSoon(ct);
                 return (
                 <span key={p.n + i} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                   {i > 0 && !overview && <span className="text-rw-muted/60 mr-0.5">·</span>}

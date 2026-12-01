@@ -13,7 +13,7 @@ import type { ExpiringContractRow, RosterMovesFile } from "../../hub/types";
 import { currentHubRoute, navigateHub } from "../../hub/route";
 import { searchAlias } from "../../searchAliases";
 import { STable } from "../STable";
-import { card, fmtDate, fmtNum, HubLink, hubShareUrl, Page, PlayerLink, PlayerPhoto, TeamLink, TeamLogo, td, th, useLoad, usePageTitle } from "./ui";
+import { card, fmtDate, fmtNum, HubLink, hubShareUrl, isContractExpiringSoon, Page, PlayerLink, PlayerPhoto, TeamLink, TeamLogo, td, th, useLoad, usePageTitle } from "./ui";
 import { RatingBadge } from "./PlayerRating";
 import { SectionCard } from "./BroadcastCard";
 
@@ -650,7 +650,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                         {filteredExpiring.slice(0, shown).map((e) => {
                           const pSlug = resolvePlayerSlug(e.u || e.n) || e.u;
                           const tSlug = e.tu ? resolveTeamAlias(e.tu) || e.tu : resolveTeamAlias(e.t);
-                          const soon = e.ct.slice(0, 4) <= curYear;
+                          const soon = isContractExpiringSoon(e.ct);
                           return (
                             <tr key={`${pSlug}-${e.ct}`} className="border-b border-rw-border/60 hover:bg-rw-bg/40">
                               <td className={td}>

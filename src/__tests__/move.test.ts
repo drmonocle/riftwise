@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
+import { isContractExpiringSoon } from "../components/hub/ui";
 
 // What lolworlds.com/riftwise/move.html puts after #import= (base64url of the UTF-8 JSON)
 const pack = (o: Record<string, string>) =>
@@ -80,5 +81,16 @@ describe("settings come over from lolworlds.com/riftwise by themselves", () => {
     importMovedSettings();
     expect(localStorage.getItem("riftwatch_settings")).toBeNull();
     expect(MOVE_KEYS).toContain("riftwatch_sync_token");
+  });
+});
+
+describe("isContractExpiringSoon", () => {
+  it("flags current-year and within-90-day contracts across year boundary", () => {
+    const nov30 = Date.UTC(2026, 10, 30);
+    expect(isContractExpiringSoon("2026-12-15", nov30)).toBe(true);
+    expect(isContractExpiringSoon("2027-01-11", nov30)).toBe(true);
+    expect(isContractExpiringSoon("2027-11-19", nov30)).toBe(false);
+    expect(isContractExpiringSoon("", nov30)).toBe(false);
+    expect(isContractExpiringSoon(null, nov30)).toBe(false);
   });
 });

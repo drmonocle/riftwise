@@ -849,8 +849,17 @@ type ssrHomeDoc struct {
 		To struct {
 			N string `json:"n"`
 			U string `json:"u"`
+			G int    `json:"g"`
 		} `json:"to"`
 	} `json:"moves"`
+	Expiring []struct {
+		N  string `json:"n"`
+		U  string `json:"u"`
+		R  string `json:"r"`
+		T  string `json:"t"`
+		Tu string `json:"tu"`
+		Ct string `json:"ct"`
+	} `json:"expiring"`
 }
 
 func (s *store) readHubJSON(ver, rel string, out any) bool {
@@ -1206,14 +1215,30 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 	if hasHome && len(home.Moves) > 0 {
 		var rows [][]string
 		for _, m := range home.Moves {
+			joined := s.linkEntity(seg, "team", m.To.U, m.To.N)
+			if m.To.G == 0 && joined != "" {
+				joined += " (Signed)"
+			}
 			rows = append(rows, []string{
 				html.EscapeString(m.D),
 				s.linkEntity(seg, "player", m.U, m.N),
 				html.EscapeString(m.R),
-				s.linkEntity(seg, "team", m.To.U, m.To.N),
+				joined,
 			})
 		}
 		writeTable(&h, "Recent Roster Moves", []string{"Date", "Player", "Role", "Joined"}, rows)
+	}
+	if hasHome && len(home.Expiring) > 0 {
+		var rows [][]string
+		for _, e := range home.Expiring {
+			rows = append(rows, []string{
+				s.linkEntity(seg, "player", e.U, e.N),
+				html.EscapeString(e.R),
+				s.linkEntity(seg, "team", e.Tu, e.T),
+				html.EscapeString(e.Ct),
+			})
+		}
+		writeTable(&h, "Upcoming Contract Expirations", []string{"Player", "Role", "Team", "Contract Ends"}, rows)
 	}
 
 	h.WriteString(`</article>`)
@@ -1375,6 +1400,7 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 				To struct {
 					N string `json:"n"`
 					U string `json:"u"`
+					G int    `json:"g"`
 				} `json:"to"`
 			} `json:"list"`
 			Expiring []struct {
@@ -1406,6 +1432,9 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 			tCell := html.EscapeString(m.To.N)
 			if m.To.U != "" {
 				tCell = `<a href="` + base + `team/` + html.EscapeString(m.To.U) + `">` + tCell + `</a>`
+			}
+			if m.To.G == 0 && tCell != "" {
+				tCell += " (Signed)"
 			}
 			mRows = append(mRows, []string{html.EscapeString(m.D), pCell, html.EscapeString(m.R), fCell, tCell})
 		}
@@ -1614,10 +1643,14 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 				if len(st) < 3 {
 					continue
 				}
+				ct := doc.Contracts[st[1]]
+				if ct == "" {
+					ct = "–"
+				}
 				rows = append(rows, []string{
 					html.EscapeString(st[2]),
 					s.linkEntity(seg, "player", st[1], st[0]),
-					html.EscapeString(doc.Contracts[st[1]]),
+					html.EscapeString(ct),
 				})
 			}
 			writeTable(&h, "Current Starters", []string{"Role", "Player", "Contract Until"}, rows)

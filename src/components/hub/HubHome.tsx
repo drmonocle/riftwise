@@ -21,7 +21,7 @@ import type { EventListItem, HubHome as HubHomeData, HubMeta, PatchMove, PatchRo
 import { HubRoute, navigateHub } from "../../hub/route";
 import { HubSearch } from "./HubSearch";
 import { IS_WEB } from "../../platform";
-import { card, ChampIcon, EventLink, fmtDate, fmtNum, HubLink, Page, PlayerLink, PlayerPhoto, RevealButton, StandingsFirst, Section, TeamLink, TeamLogo, td, th, useHidden, useLoad, usePageTitle } from "./ui";
+import { card, ChampIcon, EventLink, fmtDate, fmtNum, HubLink, isContractExpiringSoon, Page, PlayerLink, PlayerPhoto, RevealButton, StandingsFirst, Section, TeamLink, TeamLogo, td, th, useHidden, useLoad, usePageTitle } from "./ui";
 import { STable } from "../STable";
 import { computeHeadToHead, getLeagueBroadcastStreams } from "../../helpers";
 import { clickable } from "../../a11y";
@@ -895,6 +895,11 @@ const EventNow: React.FC<{ intl?: Match; schedule?: Match[]; settings?: AppSetti
                         <PlayerLink name={m.n} u={m.u} className="font-semibold text-rw-text hover:text-rw-accent truncate" />
                       </span>
                       <span className="inline-flex items-center gap-1 shrink-0 text-[11px] text-rw-sub">
+                        {m.to.g === 0 && (
+                          <span className="px-1 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[9px] font-semibold text-rw-teal leading-none">
+                            {tl("Signed")}
+                          </span>
+                        )}
                         <TeamLogo name={m.from.n} size={13} />
                         <ArrowRight className="w-2.5 h-2.5 text-rw-muted" />
                         <TeamLogo name={m.to.n} size={13} />
@@ -914,7 +919,22 @@ const EventNow: React.FC<{ intl?: Match; schedule?: Match[]; settings?: AppSetti
                   {spotExpiring.slice(0, 3).map((e, i) => (
                     <React.Fragment key={e.u}>
                       {i > 0 && <span className="text-rw-muted">·</span>}
-                      <PlayerLink name={e.n} u={e.u} className="text-rw-sub hover:text-rw-text" />
+                      <span className="inline-flex items-center gap-1">
+                        <PlayerLink name={e.n} u={e.u} className="text-rw-sub hover:text-rw-text" />
+                        {e.ct && (
+                          <HubLink
+                            to={{ kind: "moves", query: `tab=contracts&q=${encodeURIComponent(e.u)}` }}
+                            title={`${e.t} · ${tl("Contract until {date}", { date: fmtDate(e.ct) })}`}
+                            className={`text-[10px] font-mono tabular-nums px-1 rounded border leading-4 ${
+                              isContractExpiringSoon(e.ct)
+                                ? "border-rw-accent/45 bg-rw-accent/10 text-rw-accent hover:border-rw-accent"
+                                : "border-rw-border text-rw-muted hover:text-rw-text"
+                            }`}
+                          >
+                            &apos;{e.ct.slice(2, 4)}
+                          </HubLink>
+                        )}
+                      </span>
                     </React.Fragment>
                   ))}
                 </div>

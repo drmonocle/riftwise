@@ -32,6 +32,19 @@ export function fmtDate(date: string | undefined, withYear = true): string {
   return d.toLocaleDateString(locale(), { month: "short", day: "numeric", ...(withYear ? { year: "numeric" } : {}) });
 }
 
+/** True when a YYYY-MM-DD contract end date is in the current year or within the next 90 days. */
+export function isContractExpiringSoon(dateStr?: string | null, nowMs = Date.now()): boolean {
+  if (!dateStr) return false;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (!m) return false;
+  const now = new Date(nowMs);
+  const yr = Number(m[1]);
+  if (yr <= now.getUTCFullYear()) return true;
+  const targetMs = Date.UTC(yr, Number(m[2]) - 1, Number(m[3]));
+  const todayMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return targetMs - todayMs <= 90 * 86_400_000;
+}
+
 export const fmtUsd = (n: number) => n.toLocaleString(locale(), { style: "currency", currency: "USD", maximumFractionDigits: 0 });
 /** $10,694,021 -> "$10.7M" (in the reader's language), where a big number has little room */
 export const fmtUsdShort = (n: number) => n.toLocaleString(locale(), { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 });
