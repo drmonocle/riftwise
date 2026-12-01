@@ -1484,7 +1484,7 @@ const PlayersOfTheMonth: React.FC<{ rows: NonNullable<import("../../hub/types").
                       to={{ kind: "player", slug: pSlug, tab: "matches" }}
                       title={tl("Recent games")}
                     >
-                      <RatingBadge v={p.rt} />
+                      <RatingBadge v={p.rt} games={p.g} />
                     </HubLink>
                   </span>
                 </li>

@@ -2403,5 +2403,7 @@
   "{m}m {s}s": "{m} min {s} s",
   "CSV Data": "Données CSV",
   "Preview {team} theme": "Tester le thème {team}",
-  "{team} theme · Reset": "Thème {team} · Réinitialiser"
+  "{team} theme · Reset": "Thème {team} · Réinitialiser",
+  "Player's recent average RiftWise rating (6 is an average game)": "Note RiftWise moyenne récente du joueur (6 = partie moyenne)",
+  "Lineup's average RiftWise player rating (6 is an average game)": "Note RiftWise moyenne des joueurs du roster (6 = partie moyenne)"
 }

@@ -1881,7 +1881,7 @@ export const PlayerOpponents: React.FC<{
                           title={tl("Game finder")}
                         >
                           <span onClick={(e) => e.stopPropagation()}>
-                            <RatingBadge v={o.rating} />
+                            <RatingBadge v={o.rating} games={o.g} />
                           </span>
                         </HubLink>
                       ) : (

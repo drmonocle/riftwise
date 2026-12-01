@@ -2403,5 +2403,7 @@
   "{m}m {s}s": "{m} 分钟 {s} 秒",
   "CSV Data": "CSV 数据",
   "Preview {team} theme": "预览 {team} 主题",
-  "{team} theme · Reset": "{team} 主题 · 重置"
+  "{team} theme · Reset": "{team} 主题 · 重置",
+  "Player's recent average RiftWise rating (6 is an average game)": "选手近期 RiftWise 平均评分（6 分为平均）",
+  "Lineup's average RiftWise player rating (6 is an average game)": "阵容选手 RiftWise 平均评分（6 分为平均）"
 }

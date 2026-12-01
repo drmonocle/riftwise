@@ -28,11 +28,40 @@ const tone = (v: number) =>
 
 export const fmtRating = (v: number) => v.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
+export type RatingBadgeKind = "game" | "recent" | "lineup";
+
+export function ratingBadgeTitle(opts: {
+  top?: boolean;
+  games?: number;
+  kind?: RatingBadgeKind;
+  title?: string;
+}): string {
+  if (opts.title) return opts.title;
+  if (opts.games != null && opts.games > 0) {
+    return tl("Average RiftWise rating over {n} games (6 is an average game)", { n: opts.games });
+  }
+  if (opts.kind === "recent") {
+    return tl("Player's recent average RiftWise rating (6 is an average game)");
+  }
+  if (opts.kind === "lineup") {
+    return tl("Lineup's average RiftWise player rating (6 is an average game)");
+  }
+  return opts.top
+    ? tl("Top rated in this game")
+    : tl("RiftWise rating: how well they played this game (6 is average)");
+}
+
 /** A rating; `top`: the best of its game (a star). */
-export const RatingBadge: React.FC<{ v: number; top?: boolean; title?: string }> = ({ v, top, title }) => (
+export const RatingBadge: React.FC<{
+  v: number;
+  top?: boolean;
+  games?: number;
+  kind?: RatingBadgeKind;
+  title?: string;
+}> = ({ v, top, games, kind = "game", title }) => (
   <span
     className={`inline-flex items-center gap-0.5 px-1.5 rounded border text-[11px] font-bold tabular-nums leading-5 ${tone(v)}`}
-    title={title || (top ? tl("Top rated in this game") : tl("RiftWise rating: how well they played this game (6 is average)"))}
+    title={ratingBadgeTitle({ top, games, kind, title })}
   >
     {top && <Star className="w-2.5 h-2.5 fill-current" />}
     {fmtRating(v)}

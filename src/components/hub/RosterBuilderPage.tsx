@@ -868,7 +868,7 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <PlayerLink name={entry.player.name} u={entry.slug} className="font-bold text-sm text-rw-text hover:text-rw-accent truncate" />
-                        {rt != null && <RatingBadge v={rt} />}
+                        {rt != null && <RatingBadge v={rt} games={periodGames.length} kind="recent" />}
                       </div>
                       <div className="flex items-center gap-1 text-[11px] text-rw-sub truncate">
                         {entry.player.club && <TeamLogo name={entry.player.club} size={13} />}
@@ -952,7 +952,7 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
               </h2>
               {economy.avgRating != null && (
                 <div className="inline-flex items-center gap-1.5">
-                  <RatingBadge v={economy.avgRating} />
+                  <RatingBadge v={economy.avgRating} kind="lineup" />
                   {economy.grade && (
                     <span className="px-1.5 py-0.5 rounded bg-rw-accent/15 border border-rw-accent/40 text-rw-accent font-head font-bold text-xs">
                       {economy.grade}
@@ -1207,7 +1207,7 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
                       {row.current ? (
                         <span className="inline-flex items-center gap-1.5">
                           <PlayerLink name={row.current.name} u={row.current.slug} className="font-semibold text-rw-text hover:text-rw-accent" />
-                          {row.current.rating != null && <RatingBadge v={row.current.rating} />}
+                          {row.current.rating != null && <RatingBadge v={row.current.rating} games={row.current.games} kind="recent" />}
                         </span>
                       ) : (
                         <span className="text-rw-muted">–</span>
@@ -1217,7 +1217,7 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
                       {row.baseline ? (
                         <span className="inline-flex items-center gap-1.5">
                           <PlayerLink name={row.baseline.name} u={row.baseline.slug} className="text-rw-sub hover:text-rw-accent" />
-                          {row.baseline.rating != null && <RatingBadge v={row.baseline.rating} />}
+                          {row.baseline.rating != null && <RatingBadge v={row.baseline.rating} games={row.baseline.games} kind="recent" />}
                         </span>
                       ) : (
                         <span className="text-rw-muted">–</span>

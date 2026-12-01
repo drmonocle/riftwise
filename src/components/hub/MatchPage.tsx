@@ -771,7 +771,7 @@ const SeriesSummaryStrip: React.FC<{ s: HubSeries }> = ({ s }) => {
               className="hover:opacity-85"
               title={tl("Game finder")}
             >
-              <PlayerRatingBadge v={mvp.avgRt} top />
+              <PlayerRatingBadge v={mvp.avgRt} top games={mvp.rtCount > 1 ? mvp.rtCount : undefined} />
             </HubLink>
           </div>
         </div>

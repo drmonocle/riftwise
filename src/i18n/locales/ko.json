@@ -2403,5 +2403,7 @@
   "{m}m {s}s": "{m}분 {s}초",
   "CSV Data": "CSV 데이터",
   "Preview {team} theme": "{team} 테마 미리보기",
-  "{team} theme · Reset": "{team} 테마 · 초기화"
+  "{team} theme · Reset": "{team} 테마 · 초기화",
+  "Player's recent average RiftWise rating (6 is an average game)": "선수의 최근 평균 RiftWise 평점 (6점이 평균 세트)",
+  "Lineup's average RiftWise player rating (6 is an average game)": "라인업 평균 RiftWise 선수 평점 (6점이 평균 세트)"
 }

@@ -7,6 +7,7 @@ import {
   ROSTER_ROLES,
   teamLineupForPeriod,
 } from "../components/hub/RosterBuilderPage";
+import { ratingBadgeTitle } from "../components/hub/PlayerRating";
 import { itemPatchBreakdown } from "../components/hub/ItemsPage";
 import type { HubTeam, PlayerGameRow } from "../hub/types";
 
@@ -216,5 +217,14 @@ describe("RosterBuilderPage helpers", () => {
     expect(patches.map((p) => p.patch)).toEqual(["26.18", "26.8", "25.20"]);
     expect(patches[0]).toEqual({ patch: "26.18", games: 2, wins: 2, winPct: 100 });
     expect(patches[1]).toEqual({ patch: "26.8", games: 2, wins: 1, winPct: 50 });
+  });
+
+  it("picks game, multi-game, recent-form, or lineup tooltips for RatingBadge", () => {
+    expect(ratingBadgeTitle({})).toBe("RiftWise rating: how well they played this game (6 is average)");
+    expect(ratingBadgeTitle({ top: true })).toBe("Top rated in this game");
+    expect(ratingBadgeTitle({ games: 14 })).toBe("Average RiftWise rating over 14 games (6 is an average game)");
+    expect(ratingBadgeTitle({ kind: "recent" })).toBe("Player's recent average RiftWise rating (6 is an average game)");
+    expect(ratingBadgeTitle({ kind: "lineup" })).toBe("Lineup's average RiftWise player rating (6 is an average game)");
+    expect(ratingBadgeTitle({ title: "Custom" })).toBe("Custom");
   });
 });

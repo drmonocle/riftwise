@@ -2403,5 +2403,7 @@
   "{m}m {s}s": "{m} 分鐘 {s} 秒",
   "CSV Data": "CSV 資料",
   "Preview {team} theme": "預覽 {team} 主題",
-  "{team} theme · Reset": "{team} 主題 · 重設"
+  "{team} theme · Reset": "{team} 主題 · 重設",
+  "Player's recent average RiftWise rating (6 is an average game)": "選手近期 RiftWise 平均評分（6 分為平均）",
+  "Lineup's average RiftWise player rating (6 is an average game)": "陣容選手 RiftWise 平均評分（6 分為平均）"
 }

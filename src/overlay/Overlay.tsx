@@ -380,7 +380,7 @@ const PlayerOverlay: React.FC<{ slug: string; period: string; transparent: boole
                   player.name
                 )}
               </span>
-              {rt != null && <RatingBadge v={rt} />}
+              {rt != null && <RatingBadge v={rt} games={agg?.g} kind="recent" />}
             </div>
             <div style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, fontSize: 14, color: "var(--rw-sub)" }}>
               {player.club && <TeamLogo name={player.club} size={18} />}
@@ -516,7 +516,7 @@ const RosterOverlay: React.FC<{ slugs: string[]; title: string; period: string; 
             <span style={{ fontSize: 18, fontWeight: 900 }}>{title || tl("Roster builder")}</span>
             <span style={{ fontSize: 12, color: "var(--rw-sub)" }}>· {periodLabel}</span>
           </div>
-          {avgRt != null && <RatingBadge v={avgRt} />}
+          {avgRt != null && <RatingBadge v={avgRt} kind="lineup" />}
         </div>
         <div style={{ display: "grid", gridTemplateColumns: `repeat(${Math.min(5, cards.length)}, minmax(0, 1fr))`, gap: 12 }}>
           {cards.map((c) => (
@@ -534,7 +534,7 @@ const RosterOverlay: React.FC<{ slugs: string[]; title: string; period: string; 
                 <span style={{ fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: 1, color: "var(--rw-accent)" }}>
                   {c.slotRole ? roleName(c.slotRole) : ""}
                 </span>
-                {c.rt != null && <RatingBadge v={c.rt} />}
+                {c.rt != null && <RatingBadge v={c.rt} games={c.agg?.g} kind="recent" />}
               </div>
               <div style={{ display: "flex", alignItems: "center", gap: 8, minWidth: 0 }}>
                 <PlayerPhoto name={c.player.name} team={c.player.club} slug={c.slug} img={c.player.img} size={36} linkFallback={false} />
@@ -1123,7 +1123,7 @@ const ReportOverlay: React.FC<ReportOverlayProps> = ({
                         fontVariantNumeric: "tabular-nums",
                       }}
                     >
-                      {c.rt != null ? <RatingBadge v={c.rt} /> : <span style={{ fontSize: 12, color: "var(--rw-muted)" }}>–</span>}
+                      {c.rt != null ? <RatingBadge v={c.rt} games={agg?.g} kind="recent" /> : <span style={{ fontSize: 12, color: "var(--rw-muted)" }}>–</span>}
                       {showPredDelta ? (
                         <span style={{ fontSize: 11, fontWeight: 800, color: dRow!.dRating! > 0 ? "var(--rw-teal)" : dRow!.dRating! < 0 ? "var(--rw-red)" : "var(--rw-sub)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
                           {dRow!.dRating! > 0 ? `+${fmtDec(dRow!.dRating!, 1)}` : fmtDec(dRow!.dRating!, 1)} vs {dRow!.baseline!.name}

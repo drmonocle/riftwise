@@ -2403,5 +2403,7 @@
   "{m}m {s}s": "{m} Min. {s} Sek.",
   "CSV Data": "CSV-Daten",
   "Preview {team} theme": "{team}-Design testen",
-  "{team} theme · Reset": "{team}-Design · Zurücksetzen"
+  "{team} theme · Reset": "{team}-Design · Zurücksetzen",
+  "Player's recent average RiftWise rating (6 is an average game)": "Aktuelle durchschnittliche RiftWise-Bewertung des Spielers (6 ist ein Durchschnittsspiel)",
+  "Lineup's average RiftWise player rating (6 is an average game)": "Durchschnittliche RiftWise-Spielerbewertung des Kaders (6 ist ein Durchschnittsspiel)"
 }

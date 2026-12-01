@@ -107,7 +107,14 @@ const MoveListItem: React.FC<{ m: MoveRow; idx: number; list: MoveRow[]; leagueN
             · {roleName(m.r)}
           </HubLink>
         )}
-        {m.rt != null && <RatingBadge v={m.rt} />}
+        {m.rt != null && (
+          <HubLink
+            to={{ kind: "player", slug: pSlug, tab: "stats", ...(myr ? { query: `p=y${encodeURIComponent(myr)}` } : {}) }}
+            className="hover:opacity-85"
+          >
+            <RatingBadge v={m.rt} kind="recent" />
+          </HubLink>
+        )}
       </span>
       <span className="flex items-center gap-1.5 min-w-0 text-rw-sub">
         <span className="inline-flex items-center gap-1 min-w-0">
@@ -640,7 +647,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                           <th className={th}>{tl("Role")}</th>
                           <th className={th}>{tl("Team")}</th>
                           <th className={th}>{tl("League")}</th>
-                          <th className={`${th} text-right`}>{tl("Rating")}</th>
+                          <th className={`${th} text-right`}>{tl("Player rating")}</th>
                           <th className={`${th} text-right`}>{tl("Games")}</th>
                           <th className={th}>{tl("Contract")}</th>
                           <th className={th} aria-label={tl("Tools")} />
@@ -675,7 +682,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                                   "–"
                                 )}
                               </td>
-                              <td className={`${td} text-right`}>{e.rt != null ? <RatingBadge v={e.rt} /> : <span className="text-rw-muted">–</span>}</td>
+                              <td className={`${td} text-right`}>{e.rt != null ? <RatingBadge v={e.rt} kind="recent" /> : <span className="text-rw-muted">–</span>}</td>
                               <td className={`${td} text-right tabular-nums text-rw-sub`} title={tl("{n} career games", { n: fmtNum(e.g) })}>
                                 {fmtNum(e.gy || e.g)}
                               </td>

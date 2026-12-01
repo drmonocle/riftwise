@@ -2403,5 +2403,7 @@
   "{m}m {s}s": "{m}分 {s}秒",
   "CSV Data": "CSVデータ",
   "Preview {team} theme": "{team} テーマをプレビュー",
-  "{team} theme · Reset": "{team} テーマ · リセット"
+  "{team} theme · Reset": "{team} テーマ · リセット",
+  "Player's recent average RiftWise rating (6 is an average game)": "選手の直近のRiftWise平均評価（6が平均的なゲーム）",
+  "Lineup's average RiftWise player rating (6 is an average game)": "ロスターのRiftWise選手評価の平均（6が平均的なゲーム）"
 }

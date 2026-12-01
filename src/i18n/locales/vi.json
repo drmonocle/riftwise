@@ -2403,5 +2403,7 @@
   "{m}m {s}s": "{m} phút {s} giây",
   "CSV Data": "Dữ liệu CSV",
   "Preview {team} theme": "Thử giao diện {team}",
-  "{team} theme · Reset": "Giao diện {team} · Đặt lại"
+  "{team} theme · Reset": "Giao diện {team} · Đặt lại",
+  "Player's recent average RiftWise rating (6 is an average game)": "Điểm RiftWise trung bình gần đây của tuyển thủ (6 là ván trung bình)",
+  "Lineup's average RiftWise player rating (6 is an average game)": "Điểm RiftWise trung bình của đội hình (6 là ván trung bình)"
 }
