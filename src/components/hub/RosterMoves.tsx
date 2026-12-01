@@ -360,6 +360,18 @@ export const RosterMoves: React.FC = () => {
 
 // ── Full Stove League Hub (/stats/moves) ─────────────────────────────────
 
+export function buildMovesParamQuery(currentQuery: string, key: string, val: string | null, pendingSearch = ""): string {
+  const next = new URLSearchParams(currentQuery || "");
+  if (key !== "q") {
+    const trimmed = pendingSearch.trim();
+    if (trimmed) next.set("q", trimmed);
+    else next.delete("q");
+  }
+  if (!val) next.delete(key);
+  else next.set(key, val);
+  return next.toString();
+}
+
 export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   usePageTitle(tl("Roster moves"));
   const moves = useLoad(loadMoves, []);
@@ -382,10 +394,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   }, [tab, scope, leagueFilter, roleFilter, yearFilter, search]);
 
   const setParam = (key: string, val: string | null) => {
-    const next = new URLSearchParams(query || "");
-    if (!val) next.delete(key);
-    else next.set(key, val);
-    const qs = next.toString();
+    const qs = buildMovesParamQuery(query || "", key, val, search);
     navigateHub({ kind: "moves", ...(qs ? { query: qs } : {}) }, { replace: true });
   };
 
@@ -557,6 +566,18 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                   </select>
                 )}
                 <div className="ml-auto flex flex-wrap items-center gap-2 text-[11px]">
+                  {(leagueFilter || roleFilter || yearFilter || search.trim() || scope === "all") && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSearch("");
+                        navigateHub({ kind: "moves", ...(tab === "contracts" ? { query: "tab=contracts" } : {}) }, { replace: true });
+                      }}
+                      className="text-rw-accent hover:underline font-semibold"
+                    >
+                      {tl("Clear filters")}
+                    </button>
+                  )}
                   <span className="text-rw-muted tabular-nums">
                     {tl("{shown} of {total}", { shown: fmtNum(activeCount), total: fmtNum(activeTotal) })}
                   </span>

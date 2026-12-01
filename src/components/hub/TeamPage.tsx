@@ -380,6 +380,14 @@ const TeamView: React.FC<{
             >
               {tl("Roster builder")} →
             </HubLink>
+            {((t.starters && t.starters.length > 0) || (t.contracts && Object.keys(t.contracts).length > 0)) && (
+              <HubLink
+                to={{ kind: "moves", query: `q=${encodeURIComponent(t.u)}` }}
+                className="text-[11px] text-rw-accent hover:underline"
+              >
+                {tl("Roster moves")} →
+              </HubLink>
+            )}
             <SectionCard
               section={tl("Roster")}
               name={t.name}
@@ -406,7 +414,16 @@ const TeamView: React.FC<{
                       <PlayerPhoto name={sn} team={t.name} slug={su} size={22} />
                     </HubLink>
                     <PlayerLink name={sn} u={su} />
-                    <span className="text-rw-muted">{roleName(sr)}</span>
+                    {su ? (
+                      <HubLink
+                        to={{ kind: "player", slug: su, tab: "stats", ...(isNewSigning ? {} : { query: `team=${encodeURIComponent(t.u)}` }) }}
+                        className="text-rw-muted hover:text-rw-accent hover:underline"
+                      >
+                        {roleName(sr)}
+                      </HubLink>
+                    ) : (
+                      <span className="text-rw-muted">{roleName(sr)}</span>
+                    )}
                     {isNewSigning && (
                       <span className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none">
                         {tl("Signed")}

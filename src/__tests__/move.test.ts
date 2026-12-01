@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
+import { buildMovesParamQuery } from "../components/hub/RosterMoves";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
 
 // What lolworlds.com/riftwise/move.html puts after #import= (base64url of the UTF-8 JSON)
@@ -104,5 +105,14 @@ describe("isContractInExpiringWindow", () => {
     expect(isContractInExpiringWindow("2029-11-19", dec1)).toBe(false);
     expect(isContractInExpiringWindow("2026-11-20", dec1)).toBe(false);
     expect(isContractInExpiringWindow("", dec1)).toBe(false);
+  });
+});
+
+describe("buildMovesParamQuery", () => {
+  it("preserves unsaved search input when switching tabs or filters", () => {
+    expect(buildMovesParamQuery("", "tab", "contracts", "  T1 ")).toBe("q=T1&tab=contracts");
+    expect(buildMovesParamQuery("q=G2&role=Mid", "role", null, "G2")).toBe("q=G2");
+    expect(buildMovesParamQuery("tab=contracts&q=old", "tab", null, "")).toBe("");
+    expect(buildMovesParamQuery("tab=contracts", "q", "Caps", "Caps")).toBe("tab=contracts&q=Caps");
   });
 });
