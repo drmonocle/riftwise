@@ -99,6 +99,12 @@ func richTestSite(t *testing.T) *store {
 		"recent":[{"date":"2025-11-09","g":"worlds-2025-main-event-finals-1","c":"Azir","k":4,"d":1,"a":8,"win":1,"opp":"KT Rolster","en":"Worlds 2025 Main Event","team":"T1"}]
 	}`)
 
+	write(filepath.Join("player", "crown.json"), `{
+		"name":"Crown","u":"crown","role":"Mid","club":"T1","clubU":"t1","g":300,"w":170,"k":900,"d":600,"a":1400,"kda":3.83,"nChamps":40,
+		"bio":{"country":"South Korea","contract":"2027-11-15"},
+		"teams":[{"n":"OpTic Gaming","u":"optic-gaming","g":39,"w":18,"from":"2019-01-20","to":"2019-08-11"}]
+	}`)
+
 	write(filepath.Join("champ", "azir.json"), `{
 		"name":"Azir","u":"azir","p":19273,"w":9478,"b":20360,"side":[10001,5280,9272,4198],
 		"roles":[{"r":"Mid","p":19201}],
@@ -175,12 +181,16 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 		`"url":"https://riftwise.gg/player/faker"`,
 		`<a href="/champion/nunu-and-willump">Nunu &amp; Willump</a>`,
 		`Current Starters`,
+		`Doran (Signed)`,
 		`2029-11-19`,
 		`>–<`,
 	} {
 		if !strings.Contains(t1, want) {
 			t.Errorf("t1 missing %q", want)
 		}
+	}
+	if strings.Contains(t1, `<a href="/player/faker">Faker</a> (Signed)`) {
+		t.Error("t1 incorrectly marked existing roster player Faker as (Signed)")
 	}
 	if strings.Contains(t1, "nunu-and-willump-f8991") {
 		t.Error("resolved duplicate hex champion slug instead of canonical")
@@ -199,6 +209,21 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 	} {
 		if !strings.Contains(fk, want) {
 			t.Errorf("faker missing %q", want)
+		}
+	}
+
+	if !strings.Contains(fk, `playing for <a href="/team/t1">T1</a>`) {
+		t.Error("faker should say playing for T1")
+	}
+
+	// 3b. Newly signed player Crown (signed with T1, hasn't played for T1 yet)
+	cr := get(s, "/riftwise/player/crown").Body.String()
+	for _, want := range []string{
+		`signed with <a href="/team/t1">T1</a>`,
+		`<a href="/team/t1">T1</a> (Signed)`,
+	} {
+		if !strings.Contains(cr, want) {
+			t.Errorf("crown missing %q", want)
 		}
 	}
 
@@ -235,7 +260,7 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 
 	// 6. Home SearchAction, /stats/data Dataset, localized Korean page + localized BreadcrumbList
 	home := get(s, "/riftwise/").Body.String()
-	for _, want := range []string{`"SearchAction"`, `https://riftwise.gg/?q={search_term_string}`, `Global Power Rankings`, `<a href="/team/t1">T1</a>`, `(Signed)`, `Upcoming Contract Expirations`} {
+	for _, want := range []string{`"SearchAction"`, `https://riftwise.gg/?q={search_term_string}`, `Global Power Rankings`, `<a href="/team/t1">T1</a>`, `2026-11-30`, `<a href="/player/faker">Faker</a>`, `(Signed)`, `Upcoming Contract Expirations`} {
 		if !strings.Contains(home, want) {
 			t.Errorf("home missing %q", want)
 		}

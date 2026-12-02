@@ -1235,9 +1235,66 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 		writeTable(&h, "Top Rated Players (Last 30 Days)", []string{"Player", "Role", "Team", "Games", "Rating"}, rows)
 	}
 
-	if hasHome && len(home.Moves) > 0 {
+	moves := home.Moves
+	expiring := home.Expiring
+	var mv struct {
+		List []struct {
+			D  string `json:"d"`
+			N  string `json:"n"`
+			U  string `json:"u"`
+			R  string `json:"r"`
+			To struct {
+				N string `json:"n"`
+				U string `json:"u"`
+				G int    `json:"g"`
+			} `json:"to"`
+		} `json:"list"`
+		Expiring []struct {
+			N  string `json:"n"`
+			U  string `json:"u"`
+			R  string `json:"r"`
+			T  string `json:"t"`
+			Tu string `json:"tu"`
+			Ct string `json:"ct"`
+		} `json:"expiring"`
+	}
+	if s.readMovesJSON(ver, &mv) {
+		if len(mv.List) > 0 && (len(moves) == 0 || mv.List[0].D >= moves[0].D) {
+			seenMove := map[string]bool{}
+			moves = nil
+			for _, m := range mv.List {
+				if seenMove[m.U] {
+					continue
+				}
+				seenMove[m.U] = true
+				moves = append(moves, struct {
+					D  string `json:"d"`
+					N  string `json:"n"`
+					U  string `json:"u"`
+					R  string `json:"r"`
+					To struct {
+						N string `json:"n"`
+						U string `json:"u"`
+						G int    `json:"g"`
+					} `json:"to"`
+				}{D: m.D, N: m.N, U: m.U, R: m.R, To: m.To})
+				if len(moves) >= 6 {
+					break
+				}
+			}
+		}
+		if len(expiring) == 0 && len(mv.Expiring) > 0 {
+			n := len(mv.Expiring)
+			if n > 6 {
+				n = 6
+			}
+			expiring = mv.Expiring[:n]
+		}
+	}
+
+	if hasHome && len(moves) > 0 {
 		var rows [][]string
-		for _, m := range home.Moves {
+		for _, m := range moves {
 			joined := s.linkEntity(seg, "team", m.To.U, m.To.N)
 			if m.To.G == 0 && joined != "" {
 				joined += " (Signed)"
@@ -1251,9 +1308,9 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 		}
 		writeTable(&h, "Recent Roster Moves", []string{"Date", "Player", "Role", "Joined"}, rows)
 	}
-	if hasHome && len(home.Expiring) > 0 {
+	if hasHome && len(expiring) > 0 {
 		var rows [][]string
-		for _, e := range home.Expiring {
+		for _, e := range expiring {
 			rows = append(rows, []string{
 				s.linkEntity(seg, "player", e.U, e.N),
 				html.EscapeString(e.R),
@@ -1661,6 +1718,14 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 
 	renderStartersAndRosters := func(yearLimit int) {
 		if len(doc.Starters) > 0 {
+			latestSlugs := map[string]bool{}
+			if len(doc.Roster) > 0 {
+				for _, p := range doc.Roster[0].P {
+					if p.U != "" {
+						latestSlugs[p.U] = true
+					}
+				}
+			}
 			var rows [][]string
 			for _, st := range doc.Starters {
 				if len(st) < 3 {
@@ -1670,9 +1735,13 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 				if ct == "" {
 					ct = "–"
 				}
+				pCell := s.linkEntity(seg, "player", st[1], st[0])
+				if len(latestSlugs) > 0 && st[1] != "" && !latestSlugs[st[1]] && pCell != "" {
+					pCell += " (Signed)"
+				}
 				rows = append(rows, []string{
 					html.EscapeString(st[2]),
-					s.linkEntity(seg, "player", st[1], st[0]),
+					pCell,
 					html.EscapeString(ct),
 				})
 			}
@@ -1937,6 +2006,15 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		}
 	}
 
+	playedForClub := false
+	if doc.Club != "" {
+		for _, tm := range doc.Teams {
+			if (doc.ClubU != "" && tm.U == doc.ClubU) || tm.N == doc.Club {
+				playedForClub = true
+				break
+			}
+		}
+	}
 	var h strings.Builder
 	h.WriteString(`<article>`)
 	var lead strings.Builder
@@ -1953,7 +2031,11 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		lead.WriteString(" from " + html.EscapeString(doc.Bio.Country))
 	}
 	if doc.Club != "" {
-		lead.WriteString(", playing for " + s.linkEntity(seg, "team", doc.ClubU, doc.Club))
+		clubVerb := ", playing for "
+		if !playedForClub {
+			clubVerb = ", signed with "
+		}
+		lead.WriteString(clubVerb + s.linkEntity(seg, "team", doc.ClubU, doc.Club))
 	}
 	lead.WriteString(fmt.Sprintf(": <strong>%s pro games</strong> (%s wins, %.2f KDA across %d unique champions).", fmtInt(doc.G), fmtPct(doc.W, doc.G), doc.KDA, doc.NChamps))
 	h.WriteString(`<p>` + lead.String() + `</p>`)
@@ -1962,13 +2044,17 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		{"", "Overview"}, {"stats", "Stats"}, {"champions", "Champions"}, {"matches", "Matches"}, {"career", "Career"},
 	})
 
+	clubCell := s.linkEntity(seg, "team", doc.ClubU, doc.Club)
+	if doc.Club != "" && !playedForClub && clubCell != "" {
+		clubCell += " (Signed)"
+	}
 	kv := [][2]string{
 		{"Player", html.EscapeString(doc.Name)},
 		{"Full Name", html.EscapeString(doc.Bio.Real)},
 		{"Role", html.EscapeString(doc.Role)},
 		{"Nationality", html.EscapeString(doc.Bio.Country)},
 		{"Born", html.EscapeString(doc.Bio.Born)},
-		{"Current Team", s.linkEntity(seg, "team", doc.ClubU, doc.Club)},
+		{"Current Team", clubCell},
 		{"Contract Until", html.EscapeString(doc.Bio.Contract)},
 		{"Career Record", fmtInt(doc.W) + "–" + fmtInt(doc.G-doc.W) + " (" + fmtPct(doc.W, doc.G) + ")"},
 		{"Career K / D / A", fmtInt(doc.K) + " / " + fmtInt(doc.D) + " / " + fmtInt(doc.A)},

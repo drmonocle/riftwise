@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
-import { buildMovesParamQuery, movesTabCount } from "../components/hub/RosterMoves";
+import { buildMovesParamQuery, hasActiveMovesFilter, movesTabCount } from "../components/hub/RosterMoves";
 import { shouldShowCurrentStarters } from "../components/hub/TeamPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
 
@@ -123,6 +123,16 @@ describe("movesTabCount", () => {
     expect(movesTabCount(4, 1000, true)).toBe(4);
     expect(movesTabCount(0, 101, true)).toBe(0);
     expect(movesTabCount(40, 1000, false)).toBe(1000);
+  });
+});
+
+describe("hasActiveMovesFilter", () => {
+  it("ignores contract expiry year on the transfers tab", () => {
+    expect(hasActiveMovesFilter("moves", { year: "2027" })).toBe(false);
+    expect(hasActiveMovesFilter("contracts", { year: "2027" })).toBe(true);
+    expect(hasActiveMovesFilter("moves", { q: "  ", scope: "top" })).toBe(false);
+    expect(hasActiveMovesFilter("moves", { role: "Mid" })).toBe(true);
+    expect(hasActiveMovesFilter("moves", { scope: "all" })).toBe(true);
   });
 });
 

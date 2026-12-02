@@ -344,7 +344,7 @@ export const RosterMoves: React.FC = () => {
       <div className="@container">
         <ul className="text-xs @min-[64rem]:columns-2 gap-x-10">
           {list.slice(0, shown).map((m, idx) => (
-            <MoveListItem key={`${m.u}-${m.d}`} m={m} idx={idx} list={list} leagueNames={name} />
+            <MoveListItem key={`${m.u}-${m.d}-${m.to.u}`} m={m} idx={idx} list={list} leagueNames={name} />
           ))}
           {!list.length && <li className="py-2 text-rw-muted">{tl("No moves in the top leagues yet. See every league.")}</li>}
         </ul>
@@ -374,6 +374,19 @@ export function buildMovesParamQuery(currentQuery: string, key: string, val: str
 
 export function movesTabCount(filteredCount: number, totalCount: number, hasFilter: boolean): number {
   return hasFilter ? filteredCount : totalCount;
+}
+
+export function hasActiveMovesFilter(
+  tab: "moves" | "contracts",
+  opts: { league?: string; role?: string; year?: string; q?: string; scope?: string },
+): boolean {
+  return Boolean(
+    opts.league ||
+      opts.role ||
+      (tab === "contracts" && opts.year) ||
+      (opts.q || "").trim() ||
+      opts.scope === "all",
+  );
 }
 
 export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
@@ -453,11 +466,14 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   const curYear = String(new Date().getFullYear());
   const nextYear = String(Number(curYear) + 1);
   const shareUrl = hubShareUrl({ kind: "moves", ...(query ? { query } : {}) });
-  const hasFilter = Boolean(leagueFilter || roleFilter || yearFilter || search.trim() || scope === "all");
+  const filterOpts = { league: leagueFilter, role: roleFilter, year: yearFilter, q: search, scope };
+  const hasMovesFilter = hasActiveMovesFilter("moves", filterOpts);
+  const hasContractsFilter = hasActiveMovesFilter("contracts", filterOpts);
+  const hasActiveFilter = tab === "contracts" ? hasContractsFilter : hasMovesFilter;
   const totalExpiring = moves.data?.expiring?.length || 0;
   const totalMoves = moves.data?.list.length || 0;
-  const tabMovesCount = movesTabCount(filteredMoves.length, totalMoves, hasFilter);
-  const tabExpiringCount = movesTabCount(filteredExpiring.length, totalExpiring, hasFilter);
+  const tabMovesCount = movesTabCount(filteredMoves.length, totalMoves, hasMovesFilter);
+  const tabExpiringCount = movesTabCount(filteredExpiring.length, totalExpiring, hasContractsFilter);
 
   return (
     <div className="space-y-3">
@@ -573,7 +589,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                   </select>
                 )}
                 <div className="ml-auto flex flex-wrap items-center gap-2 text-[11px]">
-                  {(leagueFilter || roleFilter || yearFilter || search.trim() || scope === "all") && (
+                  {hasActiveFilter && (
                     <button
                       type="button"
                       onClick={() => {
@@ -649,7 +665,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                   <div className="@container">
                     <ul className="text-xs @min-[64rem]:columns-2 gap-x-10">
                       {filteredMoves.slice(0, shown).map((m, idx) => (
-                        <MoveListItem key={`${m.u}-${m.d}`} m={m} idx={idx} list={filteredMoves} leagueNames={leagueNames} />
+                        <MoveListItem key={`${m.u}-${m.d}-${m.to.u}`} m={m} idx={idx} list={filteredMoves} leagueNames={leagueNames} />
                       ))}
                       {!filteredMoves.length && (
                         <li className="py-2 text-rw-muted flex flex-wrap items-center gap-2">
