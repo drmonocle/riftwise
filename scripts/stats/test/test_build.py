@@ -264,8 +264,8 @@ def offseason_roster_check() -> str:
         )
         # 1) Chovy leaves Gen.G and signs with Dplus Kia (0 games played there -> "Signed" transfer + starter)
         con.execute("UPDATE lp_players SET Team = 'Dplus Kia', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Chovy'", (t_exp_future,))
-        # 2) Peyz contract valid future; Keria contract expired in the past (must be excluded)
-        con.execute("UPDATE lp_players SET Team = 'T1', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Peyz'", (t_exp_future,))
+        # 2) Peyz bio still lags on Gen.G while RosterChanges has a newer Join to T1 (without a Leave row); Keria expired
+        con.execute("UPDATE lp_players SET Team = 'Gen.G', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Peyz'", (t_exp_future,))
         con.execute("UPDATE lp_players SET Team = 'T1', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'Keria'", (t_exp_past,))
         # 3) ShowMaker bio set to Coach on T1 with future contract (must NOT leak into starters, contracts, or expiring)
         con.execute("UPDATE lp_players SET Team = 'T1', Role = 'Coach', Contract = ?, IsRetired = 0 WHERE OverviewPage = 'ShowMaker'", (t_exp_future,))

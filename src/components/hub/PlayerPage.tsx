@@ -326,7 +326,9 @@ const PlayerView: React.FC<{
                   </React.Fragment>
                 ))}
             </p>
-            {p.club && (
+            {p.club && (() => {
+              const playedForClub = p.teams.some((t) => (p.clubU && t.u === p.clubU) || t.n === p.club);
+              return (
               <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <HubLink
                   to={{
@@ -342,7 +344,12 @@ const PlayerView: React.FC<{
                   name={p.club}
                   u={p.clubU}
                   className="font-semibold text-rw-text hover:text-rw-accent hover:underline"
-                />{" "}
+                />
+                {!playedForClub && (
+                  <span className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none">
+                    {tl("Signed")}
+                  </span>
+                )}{" "}
                 <HubLink to={to("matches")} className="hover:text-rw-accent hover:underline">
                   {tl("(last game {date})", { date: fmtDate(p.clubTo) })}
                 </HubLink>
@@ -365,7 +372,8 @@ const PlayerView: React.FC<{
                   </span>
                 )}
               </p>
-            )}
+              );
+            })()}
           </>
         }
         extra={

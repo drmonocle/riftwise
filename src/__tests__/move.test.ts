@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
 import { buildMovesParamQuery, movesTabCount } from "../components/hub/RosterMoves";
+import { shouldShowCurrentStarters } from "../components/hub/TeamPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
 
 // What lolworlds.com/riftwise/move.html puts after #import= (base64url of the UTF-8 JSON)
@@ -122,5 +123,27 @@ describe("movesTabCount", () => {
     expect(movesTabCount(4, 1000, true)).toBe(4);
     expect(movesTabCount(0, 101, true)).toBe(0);
     expect(movesTabCount(40, 1000, false)).toBe(1000);
+  });
+});
+
+describe("shouldShowCurrentStarters", () => {
+  const five: [string, string, string][] = [
+    ["Zeus", "zeus", "Top"],
+    ["Oner", "oner", "Jungle"],
+    ["Faker", "faker", "Mid"],
+    ["Peyz", "peyz", "Bot"],
+    ["Keria", "keria", "Support"],
+  ];
+  const latestFive = [{ u: "zeus" }, { u: "oner" }, { u: "faker" }, { u: "peyz" }, { u: "keria" }];
+
+  it("hides when all 5 starters match the latest season roster", () => {
+    expect(shouldShowCurrentStarters(five, latestFive)).toBe(false);
+    expect(shouldShowCurrentStarters(five, [...latestFive, { u: "smash" }])).toBe(false);
+  });
+
+  it("shows when a starter is a new signing or when departures leave open slots", () => {
+    expect(shouldShowCurrentStarters(five, [{ u: "doran" }, ...latestFive.slice(1)])).toBe(true);
+    expect(shouldShowCurrentStarters(five.slice(0, 3), latestFive)).toBe(true);
+    expect(shouldShowCurrentStarters([], latestFive)).toBe(false);
   });
 });

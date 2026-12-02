@@ -2453,6 +2453,12 @@ def build(ctx) -> dict:
                         and last_rc[3] != lp_fid and last_rc[0] >= ev_lp[0]):
                     role_c = last_rc[6] or _norm_role(bio_p.get("Role")) or p_obj["roles"].most_common(1)[0][0]
                     chosen = (last_rc[3], last_rc[4], last_rc[5], role_c, last_rc[7], last_rc[0])
+                elif (last_rc and last_rc[1] == "join" and not last_rc[2] and not last_rc[7]
+                        and last_rc[3] != lp_fid and last_rc[0] >= rc_cut_180
+                        and last_rc[0] > last_on_fid.get(lp_fid, "")
+                        and (not ev_lp or last_rc[0] > ev_lp[0])):
+                    role_c = last_rc[6] or _norm_role(bio_p.get("Role")) or p_obj["roles"].most_common(1)[0][0]
+                    chosen = (last_rc[3], last_rc[4], last_rc[5], role_c, last_rc[7], last_rc[0])
                 else:
                     role_c = (ev_lp[3] if ev_lp and ev_lp[1] == "join" and ev_lp[3] else None) or _norm_role(bio_p.get("Role")) or p_obj["roles"].most_common(1)[0][0]
                     is_sub_c = 1 if bio_p.get("IsSubstitute") else (ev_lp[4] if ev_lp and ev_lp[1] == "join" else 0)

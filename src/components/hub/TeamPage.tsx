@@ -33,6 +33,17 @@ import { useTeamLogo } from "../../hub/riotCatalog";
 
 const select = "bg-rw-bg border border-rw-border rounded-lg px-2 py-1 text-xs text-rw-text";
 
+/** Show the Current lineup strip when starters include a new signing or have open slots after departures. */
+export function shouldShowCurrentStarters(
+  starters?: [string, string, string][],
+  latestRosterPlayers?: { u?: string | null }[],
+): boolean {
+  if (!starters || starters.length === 0) return false;
+  const latestSlugs = new Set((latestRosterPlayers || []).map((x) => x.u).filter(Boolean));
+  const hasVacancy = starters.length < 5 && latestSlugs.size > starters.length;
+  return hasVacancy || starters.some(([, su]) => !latestSlugs.has(su));
+}
+
 const ContractBadge: React.FC<{ ct: string; playerQuery: string }> = ({ ct, playerQuery }) => {
   const ctExpiredSoon = isContractExpiringSoon(ct);
   const label = `'${ct.slice(2, 4)}`;
@@ -380,7 +391,9 @@ const TeamView: React.FC<{
             >
               {tl("Roster builder")} →
             </HubLink>
-            {((t.starters && t.starters.length > 0) || (t.contracts && Object.keys(t.contracts).length > 0)) && (
+            {((t.starters && t.starters.length > 0) ||
+              (t.contracts && Object.keys(t.contracts).length > 0) ||
+              t.years.some((y) => Number(y.y) >= new Date().getFullYear() - 1)) && (
               <HubLink
                 to={{ kind: "moves", query: `q=${encodeURIComponent(t.u)}` }}
                 className="text-[11px] text-rw-accent hover:underline"
@@ -399,9 +412,8 @@ const TeamView: React.FC<{
       }
     >
       <div className="space-y-2">
-        {overview && t.starters && t.starters.length > 0 && (() => {
+        {overview && shouldShowCurrentStarters(t.starters, t.roster[0]?.p) && t.starters && (() => {
           const latestSlugs = new Set((t.roster[0]?.p || []).map((x) => x.u).filter(Boolean));
-          if (!t.starters.some(([, su]) => !latestSlugs.has(su))) return null;
           return (
             <div className="text-xs flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-1.5 border-b border-rw-border/60">
               <span className="text-rw-accent font-semibold whitespace-nowrap">{tl("Current")}</span>
