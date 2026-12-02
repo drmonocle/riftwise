@@ -143,7 +143,7 @@ const (
 var (
 	viewPath = regexp.MustCompile(`^(team|player|event|champ|league)/[a-z0-9][a-z0-9-]{0,99}$`)
 	// crawlers and scripts: a page they render isn't someone opening it (the app skips test browsers itself)
-	botAgent = regexp.MustCompile(`(?i)bot|crawl|spider|slurp|headless|lighthouse|preview|python|curl|wget|go-http|okhttp|java/|axios|node-fetch|^$`)
+	botAgent = regexp.MustCompile(`(?i)bot|crawl|spider|slurp|headless|lighthouse|preview|python|curl|wget|go-http|okhttp|java/|axios|node-fetch|nutch|sitemapfetcher|img2dataset|^$`)
 	popular  struct {
 		sync.Mutex
 		at   time.Time
@@ -453,7 +453,7 @@ func (a *App) usageRoute(mux *http.ServeMux, lim *limiter) {
 				a.countUsage("visit", req.Theme, req.Lang, req.App, req.V, now)
 			}
 		case "second", "search":
-			if rule == "" && firstFrom(ip, req.Event, now) {
+			if rule == "" && !overAgentLimit(ua, now, false) && firstFrom(ip, req.Event, now) {
 				a.countUsage(req.Event, "", "", "", "", now)
 			}
 		default:

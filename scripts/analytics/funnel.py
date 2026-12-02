@@ -78,18 +78,28 @@ def pages_opened(folder, days):
     return out
 
 
-def landings(path, days):
-    """{day: {"loads": n, "home": n, "matches": n}} from the hub's day cache: the pages real visitors loaded from
-    outside or reloaded (moving around inside the app loads no page), and how many of them were the front page and
-    the live scores. Days the cache doesn't have yet are left out."""
+def landings(path, days, report_path=""):
+    """{day: {"loads": n, "home": n, "matches": n}} from the hub's day cache (and riftwatch.json's recent_pages for
+    the latest uncached days): the pages real visitors loaded from outside or reloaded (moving around inside the app
+    loads no page), and how many of them were the front page and the live scores."""
+    cache = {}
     try:
         with open(path, encoding="utf-8-sig") as f:
             cache = json.load(f).get("days") or {}
     except (OSError, ValueError, AttributeError):
-        return {}
+        pass
+    recent = {}
+    for candidate in filter(None, [report_path, os.path.join(os.path.dirname(path), "riftwatch.json") if path else ""]):
+        try:
+            with open(candidate, encoding="utf-8-sig") as f:
+                recent = json.load(f).get("recent_pages") or {}
+            if recent:
+                break
+        except (OSError, ValueError, AttributeError):
+            pass
     out = {}
     for d in days:
-        pages = (cache.get(d) or {}).get("pages") or {}
+        pages = (cache.get(d) or {}).get("pages") or recent.get(d) or {}
         loads = sum(int(n) for n in pages.values())
         if loads:
             out[d] = {
@@ -234,7 +244,7 @@ def main():
     bad = unreliable_days(args.filters) & set(days)
     good = {d: u for d, u in usage.items() if d not in bad}
     opened = pages_opened(args.usage, days)
-    land = landings(args.hub_cache, days)
+    land = landings(args.hub_cache, days, os.path.join(args.out, "riftwatch.json"))
     # finished days come from the cache (the logs of 30 days are ~1 GB): only the last two are read again
     cache_path = os.path.join(args.out, "riftwise-funnel-cache.json")
     try:

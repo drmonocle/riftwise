@@ -372,6 +372,10 @@ export function buildMovesParamQuery(currentQuery: string, key: string, val: str
   return next.toString();
 }
 
+export function movesTabCount(filteredCount: number, totalCount: number, hasFilter: boolean): number {
+  return hasFilter ? filteredCount : totalCount;
+}
+
 export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   usePageTitle(tl("Roster moves"));
   const moves = useLoad(loadMoves, []);
@@ -449,8 +453,11 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   const curYear = String(new Date().getFullYear());
   const nextYear = String(Number(curYear) + 1);
   const shareUrl = hubShareUrl({ kind: "moves", ...(query ? { query } : {}) });
+  const hasFilter = Boolean(leagueFilter || roleFilter || yearFilter || search.trim() || scope === "all");
   const totalExpiring = moves.data?.expiring?.length || 0;
   const totalMoves = moves.data?.list.length || 0;
+  const tabMovesCount = movesTabCount(filteredMoves.length, totalMoves, hasFilter);
+  const tabExpiringCount = movesTabCount(filteredExpiring.length, totalExpiring, hasFilter);
 
   return (
     <div className="space-y-3">
@@ -459,7 +466,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => setParam("tab", null)} aria-pressed={tab === "moves"} className={tabBtn(tab === "moves")}>
             {tl("Transfers")}
-            {totalMoves > 0 && <span className="ml-1.5 opacity-75 font-num">({fmtNum(totalMoves)})</span>}
+            {totalMoves > 0 && <span className="ml-1.5 opacity-75 font-num">({fmtNum(tabMovesCount)})</span>}
           </button>
           <button
             type="button"
@@ -468,7 +475,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
             className={tabBtn(tab === "contracts")}
           >
             {tl("Expiring contracts")}
-            {totalExpiring > 0 && <span className="ml-1.5 opacity-75 font-num">({fmtNum(totalExpiring)})</span>}
+            {totalExpiring > 0 && <span className="ml-1.5 opacity-75 font-num">({fmtNum(tabExpiringCount)})</span>}
           </button>
           <HubLink
             to={{ kind: "gm" }}
@@ -646,7 +653,29 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                       ))}
                       {!filteredMoves.length && (
                         <li className="py-2 text-rw-muted flex flex-wrap items-center gap-2">
-                          <span>{tl("No moves in the top leagues yet. See every league.")}</span>
+                          <span>
+                            {search.trim()
+                              ? tl('Nothing matches "{q}".', { q: search.trim() })
+                              : tl("No moves in the top leagues yet. See every league.")}
+                          </span>
+                          {scope !== "all" && !leagueFilter && !search.trim() && (
+                            <button
+                              type="button"
+                              onClick={() => setParam("scope", "all")}
+                              className="text-rw-accent hover:underline font-semibold"
+                            >
+                              {tl("All leagues")} →
+                            </button>
+                          )}
+                          {filteredExpiring.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setParam("tab", "contracts")}
+                              className="text-rw-accent hover:underline font-semibold"
+                            >
+                              {tl("Expiring contracts")} ({fmtNum(filteredExpiring.length)}) →
+                            </button>
+                          )}
                           {(leagueFilter || roleFilter || search.trim()) && (
                             <button
                               type="button"
@@ -764,6 +793,24 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                   ) : (
                     <div className="text-xs text-rw-muted py-4 flex flex-wrap items-center gap-2">
                       <span>{tl("No expiring contracts match those filters.")}</span>
+                      {scope !== "all" && !leagueFilter && !search.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => setParam("scope", "all")}
+                          className="text-rw-accent hover:underline font-semibold"
+                        >
+                          {tl("All leagues")} →
+                        </button>
+                      )}
+                      {filteredMoves.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setParam("tab", null)}
+                          className="text-rw-accent hover:underline font-semibold"
+                        >
+                          {tl("Transfers")} ({fmtNum(filteredMoves.length)}) →
+                        </button>
+                      )}
                       {(leagueFilter || roleFilter || yearFilter || search.trim() || scope === "all") && (
                         <button
                           type="button"

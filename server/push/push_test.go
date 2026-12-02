@@ -202,12 +202,16 @@ func TestUsageFilters(t *testing.T) {
 	post(firefox, visit)               // a limit of its own
 	post("Mozilla/5.0 Kiosk/9", visit) // a listed user agent
 	post(chrome, `{"event":"views","pages":[{"page":"team/geng","title":"Gen.G"}],"person":true}`)
+	post(chrome, `{"event":"search","person":true}`)
+	post(chrome, `{"event":"second","person":true}`)
 	post(firefox, `{"event":"search","person":true}`)
 	post(firefox, `{"event":"second","person":true}`)
 	post("Mozilla/5.0 Kiosk/9", `{"event":"search","person":true}`)
+	post("Mozilla/5.0 Chrome/139.0.0.0 Safari/537.36/Nutch-1.23-SNAPSHOT", visit)
+	post("SeltzSitemapFetcher/1.0", visit)
 	b, _ := os.ReadFile(filepath.Join(a.dataDir, "usage", "people", time.Now().In(eastern).Format("2006-01-02")+".json"))
 	var d usageDay
-	if json.Unmarshal(b, &d) != nil || d.Visits != 3 || d.Search != 1 || d.SecondPage != 1 || d.Filtered["limit"] != 2 || d.Filtered["agent"] != 1 || len(d.Filtered) != 2 {
+	if json.Unmarshal(b, &d) != nil || d.Visits != 3 || d.Search != 1 || d.SecondPage != 1 || d.Filtered["limit"] != 2 || d.Filtered["agent"] != 1 || d.Filtered["crawler"] != 2 || len(d.Filtered) != 3 {
 		t.Errorf("day: %s", b)
 	}
 	if v, _ := os.ReadFile(a.viewsFile(time.Now())); strings.Contains(string(v), "team/geng") {

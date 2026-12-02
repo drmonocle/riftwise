@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
-import { buildMovesParamQuery } from "../components/hub/RosterMoves";
+import { buildMovesParamQuery, movesTabCount } from "../components/hub/RosterMoves";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
 
 // What lolworlds.com/riftwise/move.html puts after #import= (base64url of the UTF-8 JSON)
@@ -114,5 +114,13 @@ describe("buildMovesParamQuery", () => {
     expect(buildMovesParamQuery("q=G2&role=Mid", "role", null, "G2")).toBe("q=G2");
     expect(buildMovesParamQuery("tab=contracts&q=old", "tab", null, "")).toBe("");
     expect(buildMovesParamQuery("tab=contracts", "q", "Caps", "Caps")).toBe("tab=contracts&q=Caps");
+  });
+});
+
+describe("movesTabCount", () => {
+  it("shows filtered counts when a filter or search is active and totals otherwise", () => {
+    expect(movesTabCount(4, 1000, true)).toBe(4);
+    expect(movesTabCount(0, 101, true)).toBe(0);
+    expect(movesTabCount(40, 1000, false)).toBe(1000);
   });
 });
