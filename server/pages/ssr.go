@@ -1937,6 +1937,43 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 	return res
 }
 
+func playerClubSigned(doc ssrPlayerDoc) bool {
+	if doc.Club == "" {
+		return false
+	}
+	var clubTo string
+	found := false
+	for _, tm := range doc.Teams {
+		if (doc.ClubU != "" && tm.U == doc.ClubU) || tm.N == doc.Club {
+			found = true
+			clubTo = tm.To
+			break
+		}
+	}
+	if !found {
+		return true
+	}
+	cutoff := doc.ClubTo
+	if cutoff == "" {
+		cutoff = clubTo
+	}
+	if cutoff == "" {
+		return false
+	}
+	for _, tm := range doc.Teams {
+		if strings.HasSuffix(tm.N, "(National Team)") || strings.HasSuffix(tm.U, "-national-team") {
+			continue
+		}
+		if (doc.ClubU != "" && tm.U == doc.ClubU) || tm.N == doc.Club {
+			continue
+		}
+		if tm.From != "" && tm.From > cutoff {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult {
 	var doc ssrPlayerDoc
 	if !s.readHubJSON(ver, filepath.Join("player", slug+".json"), &doc) || doc.Name == "" {
@@ -2006,15 +2043,7 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		}
 	}
 
-	playedForClub := false
-	if doc.Club != "" {
-		for _, tm := range doc.Teams {
-			if (doc.ClubU != "" && tm.U == doc.ClubU) || tm.N == doc.Club {
-				playedForClub = true
-				break
-			}
-		}
-	}
+	signedClub := playerClubSigned(doc)
 	var h strings.Builder
 	h.WriteString(`<article>`)
 	var lead strings.Builder
@@ -2032,7 +2061,7 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 	}
 	if doc.Club != "" {
 		clubVerb := ", playing for "
-		if !playedForClub {
+		if signedClub {
 			clubVerb = ", signed with "
 		}
 		lead.WriteString(clubVerb + s.linkEntity(seg, "team", doc.ClubU, doc.Club))
@@ -2045,7 +2074,7 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 	})
 
 	clubCell := s.linkEntity(seg, "team", doc.ClubU, doc.Club)
-	if doc.Club != "" && !playedForClub && clubCell != "" {
+	if signedClub && clubCell != "" {
 		clubCell += " (Signed)"
 	}
 	kv := [][2]string{

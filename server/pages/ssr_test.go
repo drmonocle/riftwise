@@ -227,6 +227,39 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 		}
 	}
 
+	// 3c. Returning star Zeus (played for T1 earlier, then HLE later, just re-signed with T1)
+	write := func(rel, content string) {
+		if err := os.WriteFile(filepath.Join(s.site, "stats", "20261015000000", "hub", rel), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join("seo", "player.tsv"),
+		"faker\tFaker – pro stats, champions and career | RiftWise\tFaker.\t1\n"+
+			"crown\tCrown – pro stats, champions and career | RiftWise\tCrown.\t1\n"+
+			"zeus\tZeus – pro stats, champions and career | RiftWise\tZeus.\t1\n")
+	write(filepath.Join("player", "zeus.json"), `{
+		"name":"Zeus","u":"zeus","role":"Top","club":"T1","clubU":"t1","clubTo":"2024-11-02","g":800,"w":520,"k":2000,"d":1500,"a":3000,"kda":3.33,"nChamps":45,
+		"bio":{"country":"South Korea","contract":"2029-11-19"},
+		"teams":[
+			{"n":"Hanwha Life Esports","u":"hanwha-life-esports","g":319,"w":201,"from":"2025-01-17","to":"2026-10-31"},
+			{"n":"T1","u":"t1","g":491,"w":328,"from":"2021-02-03","to":"2024-11-02"}
+		]
+	}`)
+	s.mu.Lock()
+	s.version = ""
+	s.checked = time.Time{}
+	s.mu.Unlock()
+	s.refresh()
+	zs := get(s, "/riftwise/player/zeus").Body.String()
+	for _, want := range []string{
+		`signed with <a href="/team/t1">T1</a>`,
+		`<a href="/team/t1">T1</a> (Signed)`,
+	} {
+		if !strings.Contains(zs, want) {
+			t.Errorf("zeus returning signing missing %q", want)
+		}
+	}
+
 	// 4. Champion Azir: pro builds, matchups linking Orianna, players linking Faker
 	az := get(s, "/riftwise/champion/azir").Body.String()
 	for _, want := range []string{

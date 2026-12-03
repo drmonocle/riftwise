@@ -43,6 +43,43 @@ const TAB_LABEL: Record<string, string> = {
   career: tk("Career"),
 };
 
+const isNationalTeam = (n: string, u?: string | null) =>
+  n.endsWith("(National Team)") || Boolean(u && u.endsWith("-national-team"));
+
+/** True when the player's current club is a new signing or a return after playing elsewhere. */
+export function isPlayerClubSigned(
+  club?: string | null,
+  clubU?: string | null,
+  clubTo?: string | null,
+  teams: { n: string; u?: string | null; from: string; to: string }[] = [],
+): boolean {
+  if (!club) return false;
+  const clubEntry = teams.find((t) => (clubU && t.u === clubU) || t.n === club);
+  if (!clubEntry) return true;
+  const cutoff = clubTo || clubEntry.to;
+  if (!cutoff) return false;
+  return teams.some(
+    (t) =>
+      !isNationalTeam(t.n, t.u) &&
+      !(clubU && t.u === clubU) &&
+      t.n !== club &&
+      Boolean(t.from) &&
+      t.from > cutoff,
+  );
+}
+
+/** Most recent pro game date to show beside a player's club (shows latest club game on returning signings). */
+export function playerLastGameDate(
+  clubTo?: string | null,
+  teams: { n: string; u?: string | null; to: string }[] = [],
+  isSigned = false,
+): string | undefined {
+  if (!isSigned) return clubTo || undefined;
+  const latestClub = teams.find((t) => !isNationalTeam(t.n, t.u)) || teams[0];
+  if (latestClub?.to && (!clubTo || latestClub.to > clubTo)) return latestClub.to;
+  return clubTo || undefined;
+}
+
 export const PlayerPage: React.FC<{
   slug: string;
   tab?: string;
@@ -327,7 +364,8 @@ const PlayerView: React.FC<{
                 ))}
             </p>
             {p.club && (() => {
-              const playedForClub = p.teams.some((t) => (p.clubU && t.u === p.clubU) || t.n === p.club);
+              const isSigned = isPlayerClubSigned(p.club, p.clubU, p.clubTo, p.teams);
+              const lastGame = playerLastGameDate(p.clubTo, p.teams, isSigned);
               return (
               <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <HubLink
@@ -345,13 +383,13 @@ const PlayerView: React.FC<{
                   u={p.clubU}
                   className="font-semibold text-rw-text hover:text-rw-accent hover:underline"
                 />
-                {!playedForClub && (
+                {isSigned && (
                   <span className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none">
                     {tl("Signed")}
                   </span>
                 )}{" "}
                 <HubLink to={to("matches")} className="hover:text-rw-accent hover:underline">
-                  {tl("(last game {date})", { date: fmtDate(p.clubTo) })}
+                  {tl("(last game {date})", { date: fmtDate(lastGame) })}
                 </HubLink>
                 {p.bio.contract && <span>· {tl("Contract until {date}", { date: fmtDate(p.bio.contract) })}</span>}
                 {p.bio.res && (

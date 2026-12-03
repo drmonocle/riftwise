@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
 import { buildMovesParamQuery, hasActiveMovesFilter, movesTabCount } from "../components/hub/RosterMoves";
-import { shouldShowCurrentStarters } from "../components/hub/TeamPage";
+import { shouldShowCurrentStarters, teamRosterBuilderQuery } from "../components/hub/TeamPage";
+import { isPlayerClubSigned, playerLastGameDate } from "../components/hub/PlayerPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
 
 // What lolworlds.com/riftwise/move.html puts after #import= (base64url of the UTF-8 JSON)
@@ -155,5 +156,45 @@ describe("shouldShowCurrentStarters", () => {
     expect(shouldShowCurrentStarters(five, [{ u: "doran" }, ...latestFive.slice(1)])).toBe(true);
     expect(shouldShowCurrentStarters(five.slice(0, 3), latestFive)).toBe(true);
     expect(shouldShowCurrentStarters([], latestFive)).toBe(false);
+  });
+});
+
+describe("teamRosterBuilderQuery", () => {
+  it("adds baseline comparison against the played season roster when current starters reflect offseason changes", () => {
+    expect(teamRosterBuilderQuery("t1", "2026", true, "2026")).toBe("team=t1&p=y2026&vs=t1&vp=y2026");
+    expect(teamRosterBuilderQuery("t1", "2025", true, "2026")).toBe("team=t1&p=y2025");
+    expect(teamRosterBuilderQuery("t1", "2026", false, "2026")).toBe("team=t1&p=y2026");
+  });
+});
+
+describe("isPlayerClubSigned & playerLastGameDate", () => {
+  it("detects brand-new club signings and returning players without flagging Academy/Main overlap", () => {
+    // Brand-new club
+    expect(
+      isPlayerClubSigned("Shopify Rebellion", "shopify-rebellion", "2026-10-17", [
+        { n: "BNK FEARX", u: "bnk-fearx", from: "2024-06-12", to: "2026-10-17" },
+      ]),
+    ).toBe(true);
+    expect(
+      playerLastGameDate("2026-10-17", [{ n: "BNK FEARX", u: "bnk-fearx", to: "2026-10-17" }], true),
+    ).toBe("2026-10-17");
+
+    // Returning star (Zeus -> T1 after HLE)
+    const zeusTeams = [
+      { n: "Hanwha Life Esports", u: "hanwha-life-esports", from: "2025-01-17", to: "2026-10-31" },
+      { n: "South Korea (National Team)", u: "south-korea-national-team", from: "2023-09-25", to: "2026-10-02" },
+      { n: "T1", u: "t1", from: "2021-02-03", to: "2024-11-02" },
+    ];
+    expect(isPlayerClubSigned("T1", "t1", "2024-11-02", zeusTeams)).toBe(true);
+    expect(playerLastGameDate("2024-11-02", zeusTeams, true)).toBe("2026-10-31");
+
+    // Re-signed / continuing player (played most recently for same club, even with earlier Academy overlap)
+    expect(
+      isPlayerClubSigned("T1", "t1", "2026-08-10", [
+        { n: "T1", u: "t1", from: "2025-01-10", to: "2026-08-10" },
+        { n: "T1 Esports Academy", u: "t1-esports-academy", from: "2025-01-05", to: "2026-08-12" },
+      ]),
+    ).toBe(false);
+    expect(isPlayerClubSigned(undefined, null, null, [])).toBe(false);
   });
 });

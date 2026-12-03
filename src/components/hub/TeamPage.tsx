@@ -44,6 +44,21 @@ export function shouldShowCurrentStarters(
   return hasVacancy || starters.some(([, su]) => !latestSlugs.has(su));
 }
 
+/** Query string for TeamPage's Roster builder link, comparing new offseason starters against the played season roster. */
+export function teamRosterBuilderQuery(
+  teamSlug: string,
+  rosterYear: string,
+  showCurrent: boolean,
+  latestRosterYear?: string,
+): string {
+  const p = new URLSearchParams({ team: teamSlug, p: `y${rosterYear}` });
+  if (showCurrent && (!latestRosterYear || rosterYear === latestRosterYear)) {
+    p.set("vs", teamSlug);
+    p.set("vp", `y${rosterYear}`);
+  }
+  return p.toString();
+}
+
 const ContractBadge: React.FC<{ ct: string; playerQuery: string }> = ({ ct, playerQuery }) => {
   const ctExpiredSoon = isContractExpiringSoon(ct);
   const label = `'${ct.slice(2, 4)}`;
@@ -269,6 +284,7 @@ const TeamView: React.FC<{
     setRosterYear(initialRosterYear);
   }, [initialRosterYear]);
   const activeRoster = (overview ? t.roster.find((r) => r.y === rosterYear) || t.roster[0] : t.roster[0]);
+  const showCurrentStarters = overview && shouldShowCurrentStarters(t.starters, t.roster[0]?.p);
   // this year's roster on the Overview (with 1-click year pills for every historical season), every year's under History
   const rosterSection = t.roster.length > 0 && (
     <Section
@@ -385,7 +401,7 @@ const TeamView: React.FC<{
             <HubLink
               to={{
                 kind: "gm",
-                query: `team=${encodeURIComponent(t.u)}&p=y${encodeURIComponent(activeRoster.y)}`,
+                query: teamRosterBuilderQuery(t.u, activeRoster.y, showCurrentStarters, t.roster[0]?.y),
               }}
               className="text-[11px] text-rw-accent hover:underline"
             >
@@ -412,7 +428,7 @@ const TeamView: React.FC<{
       }
     >
       <div className="space-y-2">
-        {overview && shouldShowCurrentStarters(t.starters, t.roster[0]?.p) && t.starters && (() => {
+        {showCurrentStarters && t.starters && (() => {
           const latestSlugs = new Set((t.roster[0]?.p || []).map((x) => x.u).filter(Boolean));
           return (
             <div className="text-xs flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-1.5 border-b border-rw-border/60">
