@@ -1,6 +1,6 @@
 [package]
 name = "riftwise-tauri"
-version = "1.6.52"
+version = "1.6.53"
 description = "RiftWise - LoL Esports companion"
 authors = ["drmonocle"]
 edition = "2021"

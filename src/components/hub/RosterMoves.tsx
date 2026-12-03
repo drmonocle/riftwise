@@ -376,6 +376,10 @@ export function movesTabCount(filteredCount: number, totalCount: number, hasFilt
   return hasFilter ? filteredCount : totalCount;
 }
 
+export function movesPageTitle(tab: "moves" | "contracts"): string {
+  return tab === "contracts" ? tl("Expiring contracts") : tl("Roster moves");
+}
+
 export function hasActiveMovesFilter(
   tab: "moves" | "contracts",
   opts: { league?: string; role?: string; year?: string; q?: string; scope?: string },
@@ -390,11 +394,11 @@ export function hasActiveMovesFilter(
 }
 
 export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
-  usePageTitle(tl("Roster moves"));
   const moves = useLoad(loadMoves, []);
   const leagues = useLoad(loadLeagues, []);
   const q = useMemo(() => new URLSearchParams(query || ""), [query]);
   const tab = q.get("tab") === "contracts" ? "contracts" : "moves";
+  usePageTitle(movesPageTitle(tab));
   const scope = q.get("scope") === "all" ? "all" : "top";
   const leagueFilter = q.get("league") || "";
   const roleFilter = normalizeRole(q.get("role") || "") || "";
@@ -465,7 +469,8 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
 
   const curYear = String(new Date().getFullYear());
   const nextYear = String(Number(curYear) + 1);
-  const shareUrl = hubShareUrl({ kind: "moves", ...(query ? { query } : {}) });
+  const shareQuery = buildMovesParamQuery(query || "", "q", search.trim() || null, search);
+  const shareUrl = hubShareUrl({ kind: "moves", ...(shareQuery ? { query: shareQuery } : {}) });
   const filterOpts = { league: leagueFilter, role: roleFilter, year: yearFilter, q: search, scope };
   const hasMovesFilter = hasActiveMovesFilter("moves", filterOpts);
   const hasContractsFilter = hasActiveMovesFilter("contracts", filterOpts);
@@ -512,10 +517,18 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                 <input
                   type="search"
                   value={search}
-                  onChange={(e) => setSearch(e.target.value)}
+                  onChange={(e) => {
+                    const nextVal = e.target.value;
+                    setSearch(nextVal);
+                    if (nextVal === "" && urlQ) setParam("q", null);
+                  }}
                   onBlur={() => setParam("q", search.trim() || null)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") setParam("q", search.trim() || null);
+                    else if (e.key === "Escape" && (search || urlQ)) {
+                      setSearch("");
+                      setParam("q", null);
+                    }
                   }}
                   placeholder={tl("Filter by name or team…")}
                   aria-label={tl("Filter by name or team…")}

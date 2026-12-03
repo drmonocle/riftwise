@@ -303,7 +303,7 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 		t.Error("/stats/data missing Dataset JSON-LD")
 	}
 	mv := get(s, "/riftwise/stats/moves").Body.String()
-	for _, want := range []string{`Recent Roster Moves`, `Expiring Contracts`, `<a href="/team/t1">T1</a> (Signed)`, `<a href="/player/faker">Faker</a>`, `2027-11-19`} {
+	for _, want := range []string{`Recent Roster Moves`, `Expiring Contracts`, `<a href="/team/t1">T1</a> (Signed)`, `<a href="/player/faker">Faker</a>`, `2027-11-19`, `"@type":"CollectionPage"`, `"@type":"ItemList"`, `https://riftwise.gg/player/faker`} {
 		if !strings.Contains(mv, want) {
 			t.Errorf("/stats/moves SSR missing %q", want)
 		}

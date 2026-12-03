@@ -1299,10 +1299,14 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 			if m.To.G == 0 && joined != "" {
 				joined += " (Signed)"
 			}
+			roleCell := html.EscapeString(m.R)
+			if roleCell == "" {
+				roleCell = "–"
+			}
 			rows = append(rows, []string{
 				html.EscapeString(m.D),
 				s.linkEntity(seg, "player", m.U, m.N),
-				html.EscapeString(m.R),
+				roleCell,
 				joined,
 			})
 		}
@@ -1311,9 +1315,13 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 	if hasHome && len(expiring) > 0 {
 		var rows [][]string
 		for _, e := range expiring {
+			roleCell := html.EscapeString(e.R)
+			if roleCell == "" {
+				roleCell = "–"
+			}
 			rows = append(rows, []string{
 				s.linkEntity(seg, "player", e.U, e.N),
-				html.EscapeString(e.R),
+				roleCell,
 				s.linkEntity(seg, "team", e.Tu, e.T),
 				html.EscapeString(e.Ct),
 			})
@@ -1497,6 +1505,7 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 		}
 		base := langBasePath(seg)
 		var mRows [][]string
+		var itemList []map[string]any
 		for i, m := range mv.List {
 			if i >= 100 {
 				break
@@ -1516,7 +1525,23 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 			if m.To.G == 0 && tCell != "" {
 				tCell += " (Signed)"
 			}
-			mRows = append(mRows, []string{html.EscapeString(m.D), pCell, html.EscapeString(m.R), fCell, tCell})
+			rCell := html.EscapeString(m.R)
+			if rCell == "" {
+				rCell = "–"
+			}
+			mRows = append(mRows, []string{html.EscapeString(m.D), pCell, rCell, fCell, tCell})
+			if i < 15 {
+				itemName := m.N + " (" + m.From.N + " -> " + m.To.N + ", " + m.D + ")"
+				li := map[string]any{
+					"@type":    "ListItem",
+					"position": i + 1,
+					"name":     itemName,
+				}
+				if m.U != "" {
+					li["url"] = langPublicBase(seg) + "player/" + m.U
+				}
+				itemList = append(itemList, li)
+			}
 		}
 		var eRows [][]string
 		for i, e := range mv.Expiring {
@@ -1531,10 +1556,30 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 			if e.Tu != "" {
 				tCell = `<a href="` + base + `team/` + html.EscapeString(e.Tu) + `">` + tCell + `</a>`
 			}
-			eRows = append(eRows, []string{pCell, html.EscapeString(e.R), tCell, html.EscapeString(e.Ct)})
+			rCell := html.EscapeString(e.R)
+			if rCell == "" {
+				rCell = "–"
+			}
+			eRows = append(eRows, []string{pCell, rCell, tCell, html.EscapeString(e.Ct)})
 		}
 		if len(mRows) == 0 && len(eRows) == 0 {
 			return res
+		}
+		if len(itemList) > 0 {
+			if cp, ok := marshalLD(map[string]any{
+				"@context":    "https://schema.org",
+				"@type":       "CollectionPage",
+				"name":        title,
+				"description": desc,
+				"url":         canonical,
+				"mainEntity": map[string]any{
+					"@type":           "ItemList",
+					"numberOfItems":   len(mv.List),
+					"itemListElement": itemList,
+				},
+			}); ok {
+				res.lds = append(res.lds, cp)
+			}
 		}
 		var h strings.Builder
 		h.WriteString(`<article><p>Pro League of Legends roster moves, offseason signings, and expiring player contracts.</p>`)

@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
-import { buildMovesParamQuery, hasActiveMovesFilter, movesTabCount } from "../components/hub/RosterMoves";
+import { buildMovesParamQuery, hasActiveMovesFilter, movesPageTitle, movesTabCount } from "../components/hub/RosterMoves";
 import { shouldShowCurrentStarters, teamRosterBuilderQuery } from "../components/hub/TeamPage";
 import { isPlayerClubSigned, playerLastGameDate } from "../components/hub/PlayerPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
@@ -124,6 +124,13 @@ describe("movesTabCount", () => {
     expect(movesTabCount(4, 1000, true)).toBe(4);
     expect(movesTabCount(0, 101, true)).toBe(0);
     expect(movesTabCount(40, 1000, false)).toBe(1000);
+  });
+});
+
+describe("movesPageTitle", () => {
+  it("uses tab-specific titles for transfers vs expiring contracts", () => {
+    expect(movesPageTitle("moves")).toBe("Roster moves");
+    expect(movesPageTitle("contracts")).toBe("Expiring contracts");
   });
 });
 
