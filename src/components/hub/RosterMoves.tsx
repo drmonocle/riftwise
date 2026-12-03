@@ -205,7 +205,7 @@ export const RosterMoves: React.FC = () => {
   const routeQuery = "query" in nowRoute ? nowRoute.query : undefined;
   const rawUrlQ = useMemo(() => {
     const p = new URLSearchParams(routeQuery ?? (typeof window !== "undefined" ? window.location.search : ""));
-    return p.get("q") || p.get("player") || p.get("team") || p.get("vs") || "";
+    return movesSearchFromParams(p);
   }, [routeQuery]);
   const effectiveUrlQ = useMemo(() => {
     const rows = moves.data?.list || [];
@@ -360,15 +360,50 @@ export const RosterMoves: React.FC = () => {
 
 // ── Full Stove League Hub (/stats/moves) ─────────────────────────────────
 
+export function movesSearchFromParams(p: URLSearchParams): string {
+  return p.get("q") || p.get("player") || p.get("team") || p.get("vs") || "";
+}
+
+export function buildMovesLeagueOptions(
+  rows: { lu?: string | null }[],
+  leagueNames: Map<string, string>,
+  selectedLeague = "",
+): [string, string][] {
+  const slugs = new Set<string>();
+  for (const r of rows) {
+    if (r.lu) slugs.add(resolveLeagueSlug(r.lu) || r.lu);
+  }
+  if (selectedLeague) slugs.add(selectedLeague);
+  return [...slugs]
+    .map((u) => [u, leagueNames.get(u) || u] as [string, string])
+    .sort((a, b) => a[1].localeCompare(b[1]));
+}
+
 export function buildMovesParamQuery(currentQuery: string, key: string, val: string | null, pendingSearch = ""): string {
   const next = new URLSearchParams(currentQuery || "");
   if (key !== "q") {
     const trimmed = pendingSearch.trim();
     if (trimmed) next.set("q", trimmed);
     else next.delete("q");
+    next.delete("team");
+    next.delete("player");
+    next.delete("vs");
   }
-  if (!val) next.delete(key);
-  else next.set(key, val);
+  if (!val) {
+    next.delete(key);
+    if (key === "q") {
+      next.delete("team");
+      next.delete("player");
+      next.delete("vs");
+    }
+  } else {
+    next.set(key, val);
+    if (key === "q") {
+      next.delete("team");
+      next.delete("player");
+      next.delete("vs");
+    }
+  }
   return next.toString();
 }
 
@@ -403,7 +438,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   const leagueFilter = q.get("league") || "";
   const roleFilter = normalizeRole(q.get("role") || "") || "";
   const yearFilter = q.get("year") || "";
-  const urlQ = q.get("q") || "";
+  const urlQ = movesSearchFromParams(q);
   const [search, setSearch] = useState(urlQ);
   const [shown, setShown] = useState(STEP);
 
@@ -422,15 +457,9 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   const top = useMemo(() => new Set((leagues.data || []).filter((l) => l.pr).map((l) => l.u)), [leagues.data]);
   const leagueNames = useMemo(() => new Map((leagues.data || []).map((l) => [l.u, l.s || l.l])), [leagues.data]);
   const leagueOptions = useMemo(() => {
-    const slugs = new Set<string>();
     const rawRows = tab === "contracts" ? moves.data?.expiring || [] : moves.data?.list || [];
-    for (const r of rawRows) {
-      if (r.lu) slugs.add(resolveLeagueSlug(r.lu) || r.lu);
-    }
-    return [...slugs]
-      .map((u) => [u, leagueNames.get(u) || u] as [string, string])
-      .sort((a, b) => a[1].localeCompare(b[1]));
-  }, [moves.data, tab, leagueNames]);
+    return buildMovesLeagueOptions(rawRows, leagueNames, leagueFilter);
+  }, [moves.data, tab, leagueNames, leagueFilter]);
 
   const expiryYears = useMemo(() => {
     const ys = new Set<string>();

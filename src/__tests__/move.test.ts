@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
-import { buildMovesParamQuery, hasActiveMovesFilter, movesPageTitle, movesTabCount } from "../components/hub/RosterMoves";
+import { buildMovesLeagueOptions, buildMovesParamQuery, hasActiveMovesFilter, movesPageTitle, movesSearchFromParams, movesTabCount } from "../components/hub/RosterMoves";
 import { shouldShowCurrentStarters, teamRosterBuilderQuery } from "../components/hub/TeamPage";
 import { isPlayerClubSigned, playerLastGameDate } from "../components/hub/PlayerPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
@@ -111,11 +111,30 @@ describe("isContractInExpiringWindow", () => {
 });
 
 describe("buildMovesParamQuery", () => {
-  it("preserves unsaved search input when switching tabs or filters", () => {
+  it("preserves unsaved search input when switching tabs or filters and clears legacy team/player params", () => {
     expect(buildMovesParamQuery("", "tab", "contracts", "  T1 ")).toBe("q=T1&tab=contracts");
     expect(buildMovesParamQuery("q=G2&role=Mid", "role", null, "G2")).toBe("q=G2");
     expect(buildMovesParamQuery("tab=contracts&q=old", "tab", null, "")).toBe("");
     expect(buildMovesParamQuery("tab=contracts", "q", "Caps", "Caps")).toBe("tab=contracts&q=Caps");
+    expect(buildMovesParamQuery("team=t1&role=Mid", "q", null, "")).toBe("role=Mid");
+    expect(buildMovesParamQuery("team=t1", "role", "Mid", "")).toBe("role=Mid");
+  });
+});
+
+describe("movesSearchFromParams & buildMovesLeagueOptions", () => {
+  it("accepts deep-link query aliases and keeps active league selected across tabs", () => {
+    expect(movesSearchFromParams(new URLSearchParams("team=t1"))).toBe("t1");
+    expect(movesSearchFromParams(new URLSearchParams("player=faker"))).toBe("faker");
+    expect(movesSearchFromParams(new URLSearchParams("q=caps&team=g2"))).toBe("caps");
+
+    const names = new Map([
+      ["lol-champions-korea", "LCK"],
+      ["lol-emea-championship", "LEC"],
+    ]);
+    expect(buildMovesLeagueOptions([{ lu: "lol-champions-korea" }], names, "lol-emea-championship")).toEqual([
+      ["lol-champions-korea", "LCK"],
+      ["lol-emea-championship", "LEC"],
+    ]);
   });
 });
 

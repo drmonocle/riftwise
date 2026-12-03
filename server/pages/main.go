@@ -36,7 +36,7 @@ import (
 )
 
 const (
-	version  = "1.6.53" // the app's version (package.json; npm run set-version), reported by the health check
+	version  = "1.6.54" // the app's version (package.json; npm run set-version), reported by the health check
 	basePath = "/riftwise/" // what IIS forwards here
 	perMap   = 45000        // URLs per sitemap file (the limit is 50,000)
 )
@@ -526,7 +526,7 @@ var noscriptLinks = [][2]string{
 	{"stats/leagues", "Leagues"}, {"stats/champions", "Champions"}, {"stats/patches", "Patches"}, {"stats/records", "Records"},
 	{"stats/titles", "Title winners"}, {"stats/compare", "Compare"}, {"stats/prep", "Match prep"}, {"stats/draft", "Draft board"},
 	{"stats/counters", "Counters"}, {"stats/synergy", "Duo synergies"}, {"stats/tiers", "Tier list"}, {"stats/items", "Item history"},
-	{"stats/gm", "Roster builder"}, {"stats/pickem", "Pick'Em"}, {"stats/teams", "Teams"}, {"stats/players", "Players"},
+	{"stats/moves", "Roster moves"}, {"stats/weekly", "Weekly recap"}, {"stats/gm", "Roster builder"}, {"stats/pickem", "Pick'Em"}, {"stats/teams", "Teams"}, {"stats/players", "Players"},
 	{"stats/finder", "Game finder"}, {"schedule", "Schedule"}, {"results", "Results"}, {"stats/data", "CSV data"}, {"team/t1", "T1"}, {"team/geng", "Gen.G"},
 	{"team/bilibili-gaming", "BLG"}, {"team/g2-esports", "G2"}, {"team/fnatic", "Fnatic"}, {"player/faker", "Faker"},
 	{"player/chovy", "Chovy"}, {"player/caps", "Caps"}, {"player/keria", "Keria"}, {"player/ruler", "Ruler"},
