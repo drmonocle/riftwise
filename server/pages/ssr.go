@@ -1082,7 +1082,8 @@ func (s *store) buildSSR(seg, lang string, parts []string, title, desc, canonica
 	ver := s.version
 	s.mu.RUnlock()
 	key := seg + "|" + strings.Join(parts, "/") + "|" + title
-	if parts[0] == "" || (parts[0] == "stats" && len(parts) > 1 && parts[1] == "moves") {
+	kind := kinds[parts[0]]
+	if parts[0] == "" || (parts[0] == "stats" && len(parts) > 1 && parts[1] == "moves") || kind == "team" || kind == "player" {
 		key += fmt.Sprintf("|ml:%d", s.movesLiveStamp())
 	}
 	return s.cachedSSR(ver, key, func() ssrResult {

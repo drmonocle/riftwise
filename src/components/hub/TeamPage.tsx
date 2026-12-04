@@ -510,11 +510,20 @@ const TeamView: React.FC<{
                     ) : (
                       <span className="text-rw-muted">{roleName(sr)}</span>
                     )}
-                    {isNewSigning && (
-                      <span className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none">
-                        {tl("Signed")}
-                      </span>
-                    )}
+                    {isNewSigning &&
+                      (su ? (
+                        <HubLink
+                          to={{ kind: "moves", query: `q=${encodeURIComponent(su)}` }}
+                          title={tl("Roster moves")}
+                          className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none hover:border-rw-teal"
+                        >
+                          {tl("Signed")}
+                        </HubLink>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none">
+                          {tl("Signed")}
+                        </span>
+                      ))}
                     {ct && <ContractBadge ct={ct} playerQuery={su} />}
                     <PhotosLink q={sn} iconOnly className="text-rw-muted hover:text-rw-accent" />
                   </span>

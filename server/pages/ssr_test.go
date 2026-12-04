@@ -461,4 +461,27 @@ func TestSSRLiveMovesOverlayOnTeamAndPlayer(t *testing.T) {
 			t.Errorf("faker live moves overlay missing %q", want)
 		}
 	}
+
+	// Updating moves-live.json must invalidate already-cached team and player SSR entries without a version bump.
+	if err := os.WriteFile(filepath.Join(s.site, "stats", "moves-live.json"), []byte(`{
+		"since":"2026-07-01",
+		"list":[
+			{"d":"2026-12-05","n":"Faker","u":"faker","r":"Mid","from":{"n":"OpTic Gaming","u":"optic-gaming","to":"2026-12-04"},"to":{"n":"T1","u":"t1","g":0},"g":1755}
+		],
+		"expiring":[]
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future := time.Now().Add(2 * time.Second)
+	if err := os.Chtimes(filepath.Join(s.site, "stats", "moves-live.json"), future, future); err != nil {
+		t.Fatal(err)
+	}
+	opt2 := get(s, "/riftwise/team/optic-gaming").Body.String()
+	if strings.Contains(opt2, `<a href="/player/faker">Faker</a> (Signed)`) {
+		t.Error("cached optic-gaming SSR did not refresh after moves-live.json changed")
+	}
+	fk2 := get(s, "/riftwise/player/faker").Body.String()
+	if strings.Contains(fk2, `signed with <a href="/team/optic-gaming">OpTic Gaming</a>`) {
+		t.Error("cached faker player SSR did not refresh after moves-live.json changed")
+	}
 }
