@@ -681,6 +681,11 @@ export function findHubTeam(index: HubIndex, name: string, code?: string): strin
   return best ? slugOf(best[0], best[1]) : aliasSlug || null;
 }
 
+/** True when `slug` belongs to a team entry present in `index.teams` (safe to fetch `hub/team/<slug>.json`). */
+export function hasIndexedHubTeam(index: HubIndex, slug: string | null | undefined): boolean {
+  return !!slug && index.teams.some((t) => slugOf(t[0], t[1]) === slug);
+}
+
 export const loadTeamSeries = (slug: string) => teamFile<import("./types").TeamSeriesRow[]>("teamseries", slug);
 export const loadPlayerGames = (slug: string) => playerFile<import("./types").PlayerGameRow[]>("playergames", slug);
 export const loadTeamGames = (slug: string) => teamFile<import("./types").TeamGameRow[]>("teamgames", slug);

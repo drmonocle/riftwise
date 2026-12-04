@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import type { Match } from "../types";
 import type { HubRatings, RatingRow } from "./types";
-import { findHubTeam, loadHubIndexQuick, loadHubTeam, loadRatings } from "./data";
+import { findHubTeam, hasIndexedHubTeam, loadHubIndexQuick, loadHubTeam, loadRatings } from "./data";
 import { chanceContext, matchChance, seriesChance } from "./winChance";
 
 export interface SideRating {
@@ -96,7 +96,7 @@ export function useMatchRatings(m: Match | undefined): MatchRatings | null {
 export async function teamForm(name: string, code: string, schedule: Match[], n = 5): Promise<("W" | "L")[]> {
   const index = await loadHubIndexQuick();
   const slug = findHubTeam(index, name, code);
-  const team = slug ? await loadHubTeam(slug).catch(() => null) : null;
+  const team = slug && hasIndexedHubTeam(index, slug) ? await loadHubTeam(slug).catch(() => null) : null;
   const built = (team?.recent || []).map((r) => ({ date: r.date, won: r.us > r.them }));
   const newest = built[0]?.date || "";
   const up = code.toUpperCase();

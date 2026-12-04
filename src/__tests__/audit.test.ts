@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { followedPlayerTeams, isMatchFollowed, mainPlayerEntries } from "../helpers";
-import { findHubTeam, searchHub, type HubIndex } from "../hub/data";
+import { findHubTeam, hasIndexedHubTeam, searchHub, type HubIndex } from "../hub/data";
 import { playerHeadToHead } from "../hub/period";
 import type { AppSettings, CatalogTeam, Match, PlayerEntry } from "../types";
 import type { PlayerGameRow } from "../hub/types";
@@ -79,6 +79,11 @@ describe("live team -> stats page", () => {
     expect(findHubTeam(index, "Ninjas in Pyjamas", "NIP")).toBe("ninjas-in-pyjamas-cn");
     expect(findHubTeam(index, "LYON", "LYON")).toBe("lyon-2024-american-team");
     expect(findHubTeam(index, "Team Liquid Honda", "TLAW")).toBe("team-liquid");
+    expect(hasIndexedHubTeam(index, findHubTeam(index, "Team Liquid Honda", "TLAW"))).toBe(true);
+    // Teams known only through static aliases without a stats file must not trigger hub/team/*.json fetches
+    expect(findHubTeam(index, "Team Heretics", "TH")).toBe("team-heretics");
+    expect(hasIndexedHubTeam(index, findHubTeam(index, "Team Heretics", "TH"))).toBe(false);
+    expect(hasIndexedHubTeam(index, findHubTeam(index, "Shifters", "SHFT"))).toBe(false);
   });
 });
 

@@ -16,7 +16,7 @@ import { winRate } from "../stats";
 import { champName } from "../champions";
 import { fetchLiveStart, type LiveParticipantMeta, type LiveWindow } from "../liveGame";
 import { champNameById, useDDragon } from "../hub/ddragon";
-import { findHubTeam, loadHubIndex, loadHubIndexQuick, prettySlug, resolveChampSlug, resolveLeagueSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp } from "../hub/data";
+import { findHubTeam, hasIndexedHubTeam, loadHubIndex, loadHubIndexQuick, prettySlug, resolveChampSlug, resolveLeagueSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp } from "../hub/data";
 import { teamRowRef } from "../hub/period";
 import { bothOptions } from "./hub/ComparePage";
 import { defaultPeriod } from "./hub/PeriodStats";
@@ -129,8 +129,13 @@ export const LiveNextGamePreview: React.FC<{
         if (!idx || !alive) return;
         const slugA = findHubTeam(idx, match.team1Name, match.team1Code);
         const slugB = findHubTeam(idx, match.team2Name, match.team2Code);
-        if (!slugA || !slugB) return;
-        const [a, b] = await Promise.all([getCachedSide(slugA), getCachedSide(slugB)]);
+        const aSlug = hasIndexedHubTeam(idx, slugA) ? slugA : null;
+        const bSlug = hasIndexedHubTeam(idx, slugB) ? slugB : null;
+        if (!aSlug && !bSlug) return;
+        const [a, b] = await Promise.all([
+          aSlug ? getCachedSide(aSlug) : Promise.resolve(null),
+          bSlug ? getCachedSide(bSlug) : Promise.resolve(null),
+        ]);
         if (alive) setSides({ a, b });
       } catch {
         /* ignore */

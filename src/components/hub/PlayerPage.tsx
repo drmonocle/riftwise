@@ -20,7 +20,7 @@ import { BroadcastCardButton, SectionCard, playerCareerCardData } from "./Broadc
 import { PlayerRanks } from "./Ranks";
 import { OwnStorylines } from "./Storylines";
 import { CountryFlag, flagCode, localCountry } from "./CountryFlag";
-import { CaptureContext, card, ChampIcon, ChampLink, EventLink, fmtDate, fmtNum, HubLink, Page, PlayerLink, PlayerPhoto, ratingTextClass, RevealButton, Section, td, TeamLink, TeamLogo, th, useHidden, useHiddenCheck, useLoad, usePageTitle, PhotosLink } from "./ui";
+import { CaptureContext, card, ChampIcon, ChampLink, EventLink, fmtDate, fmtNum, HubLink, isContractExpiringSoon, isContractInExpiringWindow, Page, PlayerLink, PlayerPhoto, ratingTextClass, RevealButton, Section, td, TeamLink, TeamLogo, th, useHidden, useHiddenCheck, useLoad, usePageTitle, PhotosLink } from "./ui";
 import { EntityHero, heroBtn, heroLink } from "./EntityHero";
 import { useTeamLogo } from "../../hub/riotCatalog";
 import { KdaBar, PlayerOpponents, WinBar } from "./OpponentChart";
@@ -384,14 +384,33 @@ const PlayerView: React.FC<{
                   className="font-semibold text-rw-text hover:text-rw-accent hover:underline"
                 />
                 {isSigned && (
-                  <span className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none">
+                  <HubLink
+                    to={{ kind: "moves", query: `q=${encodeURIComponent(p.u)}` }}
+                    title={tl("Roster moves")}
+                    className="px-1.5 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[10px] font-semibold text-rw-teal leading-none hover:border-rw-teal"
+                  >
                     {tl("Signed")}
-                  </span>
-                )}{" "}
-                <HubLink to={to("matches")} className="hover:text-rw-accent hover:underline">
-                  {tl("(last game {date})", { date: fmtDate(lastGame) })}
-                </HubLink>
-                {p.bio.contract && <span>· {tl("Contract until {date}", { date: fmtDate(p.bio.contract) })}</span>}
+                  </HubLink>
+                )}
+                {lastGame && (
+                  <>
+                    {" "}
+                    <HubLink to={to("matches")} className="hover:text-rw-accent hover:underline">
+                      {tl("(last game {date})", { date: fmtDate(lastGame) })}
+                    </HubLink>
+                  </>
+                )}
+                {p.bio.contract &&
+                  (isContractInExpiringWindow(p.bio.contract) ? (
+                    <HubLink
+                      to={{ kind: "moves", query: `tab=contracts&q=${encodeURIComponent(p.u)}` }}
+                      className={isContractExpiringSoon(p.bio.contract) ? "text-rw-accent hover:underline" : "hover:text-rw-accent hover:underline"}
+                    >
+                      · {tl("Contract until {date}", { date: fmtDate(p.bio.contract) })}
+                    </HubLink>
+                  ) : (
+                    <span>· {tl("Contract until {date}", { date: fmtDate(p.bio.contract) })}</span>
+                  ))}
                 {p.bio.res && (
                   <span>
                     ·{" "}
