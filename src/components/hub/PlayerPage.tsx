@@ -8,9 +8,9 @@ import { Trophy, ExternalLink, Package } from "lucide-react";
 import { tl, tk, tc, roleName, eventTitle, regionName, fmtN } from "../../i18n";
 import { winRate } from "../../stats";
 import { champName } from "../../champions";
-import { bare, loadHubChamp, loadHubPlayer, loadPlayerGames, matchesChampSearch, normText, prettySlug, resolveChampSlug, resolveEventSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp, searchAlias } from "../../hub/data";
+import { bare, loadHubChamp, loadHubPlayer, loadMoves, loadPlayerGames, matchesChampSearch, normText, prettySlug, resolveChampSlug, resolveEventSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp, searchAlias } from "../../hub/data";
 import { BASE, currentHubRoute, hubShareUrl, navigateHub, type HubRoute } from "../../hub/route";
-import type { HubPlayer } from "../../hub/types";
+import type { HubPlayer, RosterMovesFile } from "../../hub/types";
 import { type PeriodKey, inPeriod, latestYearRow, matchesPeriodEvent, periodOptions, playerAgg, playerRowRef } from "../../hub/period";
 import { PageTabs, type PageTab } from "./PageTabs";
 import { useDDragon } from "../../hub/ddragon";
@@ -66,6 +66,28 @@ export function isPlayerClubSigned(
       Boolean(t.from) &&
       t.from > cutoff,
   );
+}
+
+/** Resolve a player's latest live signing from moves-live.json when newer than their static club record. */
+export function resolvePlayerLiveClub(
+  club?: string | null,
+  clubU?: string | null,
+  clubTo?: string | null,
+  playerSlug?: string | null,
+  movesList?: RosterMovesFile["list"],
+): { club?: string | null; clubU?: string | null; liveSigned: boolean } {
+  if (!playerSlug || !movesList || movesList.length === 0) {
+    return { club, clubU, liveSigned: false };
+  }
+  const latest = movesList.find((m) => (resolvePlayerSlug(m.u || m.n) || m.u) === playerSlug);
+  if (!latest || latest.to.g !== 0) {
+    return { club, clubU, liveSigned: false };
+  }
+  const toSlug = resolveTeamAlias(latest.to.u || latest.to.n) || latest.to.u;
+  if (!toSlug || toSlug === clubU || (clubTo && latest.d < clubTo)) {
+    return { club, clubU, liveSigned: false };
+  }
+  return { club: latest.to.n, clubU: toSlug, liveSigned: true };
 }
 
 /** Most recent pro game date to show beside a player's club (shows latest club game on returning signings). */
@@ -278,13 +300,20 @@ const PlayerView: React.FC<{
     ? p.events.filter((x) => eventTerms.some((term) => matchesPlayerEvent(x, term)))
     : p.events;
   const events = allEvents || eventTerms.length ? filteredEvents : filteredEvents.slice(0, 12);
+  const liveMoves = useLoad(loadMoves, []);
+  const liveClub = useMemo(
+    () => resolvePlayerLiveClub(p.club, p.clubU, p.clubTo, p.u, liveMoves.data?.list),
+    [p.club, p.clubU, p.clubTo, p.u, liveMoves.data?.list],
+  );
+  const displayClub = liveClub.club;
+  const displayClubU = liveClub.clubU;
   // the section cards leave out what spoiler mode hides
   const hiddenCheck = useHiddenCheck();
-  const cardSub = [p.role ? roleName(p.role) : null, p.club].filter(Boolean).join(" · ") || undefined;
+  const cardSub = [p.role ? roleName(p.role) : null, displayClub].filter(Boolean).join(" · ") || undefined;
   const primaryClubSlug =
     urlTeam ||
-    (p.club
-      ? p.clubU || resolveTeamAlias(p.club) || prettySlug(p.club)
+    (displayClub
+      ? displayClubU || resolveTeamAlias(displayClub) || prettySlug(displayClub)
       : p.teams[0]
         ? p.teams[0].u || resolveTeamAlias(p.teams[0].n) || prettySlug(p.teams[0].n)
         : undefined);
@@ -307,16 +336,16 @@ const PlayerView: React.FC<{
           <>
             <PlayerPhoto
               name={p.name}
-              team={p.club}
+              team={displayClub ?? undefined}
               slug={p.u}
               img={p.img}
               sizeClass={overview ? "w-[84px] h-[84px] md:w-[116px] md:h-[116px]" : "w-12 h-12 sm:w-14 sm:h-14"}
               className={overview ? "!border-[3px] !border-rw-accent/50 shadow-[0_10px_30px_rgba(0,0,0,0.45)]" : ""}
             />
-            {overview && p.club && (
+            {overview && displayClub && (
               <ClubBadge
-                name={p.club}
-                u={p.clubU}
+                name={displayClub}
+                u={displayClubU}
               />
             )}
           </>
@@ -363,24 +392,24 @@ const PlayerView: React.FC<{
                   </React.Fragment>
                 ))}
             </p>
-            {p.club && (() => {
-              const isSigned = isPlayerClubSigned(p.club, p.clubU, p.clubTo, p.teams);
+            {displayClub && (() => {
+              const isSigned = liveClub.liveSigned || isPlayerClubSigned(displayClub, displayClubU, p.clubTo, p.teams);
               const lastGame = playerLastGameDate(p.clubTo, p.teams, isSigned);
               return (
               <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                 <HubLink
                   to={{
                     kind: "team",
-                    slug: p.clubU || resolveTeamAlias(p.club) || prettySlug(p.club),
+                    slug: displayClubU || resolveTeamAlias(displayClub) || prettySlug(displayClub),
                   }}
                   className="shrink-0 hover:opacity-80"
-                  title={p.club}
+                  title={displayClub}
                 >
-                  <TeamLogo name={p.club} size={15} />
+                  <TeamLogo name={displayClub} size={15} />
                 </HubLink>
                 <TeamLink
-                  name={p.club}
-                  u={p.clubU}
+                  name={displayClub}
+                  u={displayClubU}
                   className="font-semibold text-rw-text hover:text-rw-accent hover:underline"
                 />
                 {isSigned && (

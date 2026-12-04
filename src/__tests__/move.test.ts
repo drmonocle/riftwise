@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
 import { buildMovesLeagueOptions, buildMovesParamQuery, hasActiveMovesFilter, movesPageTitle, movesSearchFromParams, movesTabCount } from "../components/hub/RosterMoves";
-import { shouldShowCurrentStarters, teamRosterBuilderQuery } from "../components/hub/TeamPage";
-import { isPlayerClubSigned, playerLastGameDate } from "../components/hub/PlayerPage";
+import { mergeTeamLiveStarters, shouldShowCurrentStarters, teamRosterBuilderQuery } from "../components/hub/TeamPage";
+import { isPlayerClubSigned, playerLastGameDate, resolvePlayerLiveClub } from "../components/hub/PlayerPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
 
 // What lolworlds.com/riftwise/move.html puts after #import= (base64url of the UTF-8 JSON)
@@ -222,5 +222,43 @@ describe("isPlayerClubSigned & playerLastGameDate", () => {
       ]),
     ).toBe(false);
     expect(isPlayerClubSigned(undefined, null, null, [])).toBe(false);
+  });
+});
+
+describe("mergeTeamLiveStarters & resolvePlayerLiveClub", () => {
+  const moves = [
+    { d: "2026-12-04", n: "Haetae", u: "haetae", r: "Top", from: { n: "T1 Esports Academy", u: "t1-ea", to: "2026-10-10" }, to: { n: "Kiwoom DRX", u: "kiwoom-drx", g: 0 }, g: 50, lu: "lol-champions-korea" },
+    { d: "2026-12-04", n: "Duro", u: "duro", r: "Support", from: { n: "Gen.G", u: "geng", to: "2026-11-01" }, to: { n: "Kiwoom DRX", u: "kiwoom-drx", g: 0 }, g: 200, lu: "lol-champions-korea" },
+    { d: "2026-12-03", n: "OldPlayer", u: "old-player", r: "Top", from: { n: "Kiwoom DRX", u: "kiwoom-drx", to: "2026-09-01" }, to: { n: "Other", u: "other", g: 0 }, g: 100, lu: null },
+    { d: "2026-11-20", n: "Haetae", u: "haetae", r: "Top", from: { n: "Old", u: "old", to: "2026-08-01" }, to: { n: "Other", u: "other", g: 0 }, g: 50, lu: null },
+  ];
+
+  it("populates empty team starters and replaces departed slots from moves-live", () => {
+    const emptyRes = mergeTeamLiveStarters("kiwoom-drx", undefined, moves);
+    expect(emptyRes.starters).toEqual([
+      ["Haetae", "haetae", "Top"],
+      ["Duro", "duro", "Support"],
+    ]);
+    expect([...emptyRes.liveSigned]).toEqual(["haetae", "duro"]);
+    expect(shouldShowCurrentStarters(emptyRes.starters, [{ u: "old-player" }], emptyRes.liveSigned)).toBe(true);
+
+    const replaceRes = mergeTeamLiveStarters("kiwoom-drx", [["OldPlayer", "old-player", "Top"]], moves);
+    expect(replaceRes.starters).toEqual([
+      ["Haetae", "haetae", "Top"],
+      ["Duro", "duro", "Support"],
+    ]);
+  });
+
+  it("updates a player's club from live moves only when newer and unplayed", () => {
+    expect(resolvePlayerLiveClub("T1 Esports Academy", "t1-ea", "2026-10-10", "haetae", moves)).toEqual({
+      club: "Kiwoom DRX",
+      clubU: "kiwoom-drx",
+      liveSigned: true,
+    });
+    expect(resolvePlayerLiveClub("Future Team", "future", "2026-12-10", "haetae", moves)).toEqual({
+      club: "Future Team",
+      clubU: "future",
+      liveSigned: false,
+    });
   });
 });

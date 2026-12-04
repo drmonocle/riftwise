@@ -1627,11 +1627,153 @@ func (s *store) topByGames(kind string, limit int) []string {
 	return out
 }
 
+type ssrMoveItem struct {
+	D    string `json:"d"`
+	N    string `json:"n"`
+	U    string `json:"u"`
+	R    string `json:"r"`
+	From struct {
+		N  string `json:"n"`
+		U  string `json:"u"`
+		To string `json:"to"`
+	} `json:"from"`
+	To struct {
+		N string `json:"n"`
+		U string `json:"u"`
+		G int    `json:"g"`
+	} `json:"to"`
+}
+
+func (s *store) canonTeamSlug(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	s.mu.RLock()
+	a := s.alias["team"][raw]
+	s.mu.RUnlock()
+	if a != "" {
+		return a
+	}
+	if a := resolveAliasSlug("team", raw); a != "" {
+		return a
+	}
+	return raw
+}
+
+func normMoveRole(r string) string {
+	switch strings.ToLower(strings.TrimSpace(r)) {
+	case "top", "top laner", "toplaner":
+		return "Top"
+	case "jng", "jun", "jungle", "jungler":
+		return "Jungle"
+	case "mid", "middle", "mid laner", "midlaner":
+		return "Mid"
+	case "bot", "adc", "ad carry", "bot laner", "botlaner":
+		return "Bot"
+	case "sup", "supp", "support":
+		return "Support"
+	}
+	return ""
+}
+
+func (s *store) mergeTeamLiveStarters(teamSlug string, starters [][]string, moves []ssrMoveItem) ([][]string, map[string]bool) {
+	liveSigned := map[string]bool{}
+	base := make([][]string, 0, len(starters))
+	for _, st := range starters {
+		if len(st) >= 3 {
+			base = append(base, st)
+		}
+	}
+	if len(moves) == 0 {
+		return base, liveSigned
+	}
+	seenPlayer := map[string]bool{}
+	departed := map[string]bool{}
+	var arrivals [][]string
+	for _, m := range moves {
+		if m.U == "" || seenPlayer[m.U] {
+			continue
+		}
+		seenPlayer[m.U] = true
+		fromSlug := s.canonTeamSlug(m.From.U)
+		toSlug := s.canonTeamSlug(m.To.U)
+		if toSlug == teamSlug && m.To.G == 0 {
+			if r := normMoveRole(m.R); r != "" {
+				arrivals = append(arrivals, []string{m.N, m.U, r})
+			}
+		} else if fromSlug == teamSlug && toSlug != teamSlug && (m.From.To == "" || m.D >= m.From.To) {
+			departed[m.U] = true
+		}
+	}
+	merged := make([][]string, 0, len(base)+len(arrivals))
+	usedSlugs := map[string]bool{}
+	usedRoles := map[string]bool{}
+	for _, st := range base {
+		if departed[st[1]] {
+			continue
+		}
+		merged = append(merged, st)
+		if st[1] != "" {
+			usedSlugs[st[1]] = true
+		}
+		if st[2] != "" {
+			usedRoles[st[2]] = true
+		}
+	}
+	for _, ar := range arrivals {
+		if usedSlugs[ar[1]] || usedRoles[ar[2]] {
+			continue
+		}
+		merged = append(merged, ar)
+		usedSlugs[ar[1]] = true
+		usedRoles[ar[2]] = true
+		liveSigned[ar[1]] = true
+	}
+	roleRank := map[string]int{"Top": 0, "Jungle": 1, "Mid": 2, "Bot": 3, "Support": 4}
+	sort.SliceStable(merged, func(i, j int) bool {
+		ri, okI := roleRank[merged[i][2]]
+		if !okI {
+			ri = 5
+		}
+		rj, okJ := roleRank[merged[j][2]]
+		if !okJ {
+			rj = 5
+		}
+		return ri < rj
+	})
+	return merged, liveSigned
+}
+
+func (s *store) resolvePlayerLiveClub(club, clubU, clubTo, playerSlug string, moves []ssrMoveItem) (string, string, bool) {
+	if playerSlug == "" || len(moves) == 0 {
+		return club, clubU, false
+	}
+	for _, m := range moves {
+		if m.U != playerSlug {
+			continue
+		}
+		if m.To.G != 0 {
+			return club, clubU, false
+		}
+		toSlug := s.canonTeamSlug(m.To.U)
+		if toSlug == "" || toSlug == clubU || (clubTo != "" && m.D < clubTo) {
+			return club, clubU, false
+		}
+		return m.To.N, toSlug, true
+	}
+	return club, clubU, false
+}
+
 func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 	var doc ssrTeamDoc
 	if !s.readHubJSON(ver, filepath.Join("team", slug+".json"), &doc) || doc.Name == "" {
 		return ssrResult{}
 	}
+	var mv struct {
+		List []ssrMoveItem `json:"list"`
+	}
+	s.readMovesJSON(ver, &mv)
+	starters, liveSigned := s.mergeTeamLiveStarters(slug, doc.Starters, mv.List)
 	var res ssrResult
 
 	if tab == "" {
@@ -1675,8 +1817,8 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 			ld["location"] = map[string]any{"@type": "Place", "name": doc.Region}
 		}
 		var athletes []map[string]any
-		if len(doc.Starters) > 0 {
-			for _, st := range doc.Starters {
+		if len(starters) > 0 {
+			for _, st := range starters {
 				if len(st) >= 3 {
 					a := map[string]any{"@type": "Person", "name": st[0], "jobTitle": "League of Legends " + st[2]}
 					if st[1] != "" {
@@ -1762,7 +1904,7 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 	writeKV(&h, kv)
 
 	renderStartersAndRosters := func(yearLimit int) {
-		if len(doc.Starters) > 0 {
+		if len(starters) > 0 {
 			latestSlugs := map[string]bool{}
 			if len(doc.Roster) > 0 {
 				for _, p := range doc.Roster[0].P {
@@ -1772,7 +1914,7 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 				}
 			}
 			var rows [][]string
-			for _, st := range doc.Starters {
+			for _, st := range starters {
 				if len(st) < 3 {
 					continue
 				}
@@ -1781,7 +1923,7 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 					ct = "–"
 				}
 				pCell := s.linkEntity(seg, "player", st[1], st[0])
-				if len(latestSlugs) > 0 && st[1] != "" && !latestSlugs[st[1]] && pCell != "" {
+				if ((len(latestSlugs) > 0 && st[1] != "" && !latestSlugs[st[1]]) || liveSigned[st[1]]) && pCell != "" {
 					pCell += " (Signed)"
 				}
 				rows = append(rows, []string{
@@ -2024,6 +2166,15 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 	if !s.readHubJSON(ver, filepath.Join("player", slug+".json"), &doc) || doc.Name == "" {
 		return ssrResult{}
 	}
+	var mv struct {
+		List []ssrMoveItem `json:"list"`
+	}
+	s.readMovesJSON(ver, &mv)
+	pSlug := doc.U
+	if pSlug == "" {
+		pSlug = slug
+	}
+	liveClub, liveClubU, liveClubSigned := s.resolvePlayerLiveClub(doc.Club, doc.ClubU, doc.ClubTo, pSlug, mv.List)
 	var res ssrResult
 
 	if tab == "" {
@@ -2034,8 +2185,8 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		if doc.Bio.Native != "" {
 			alt = append(alt, doc.Bio.Native)
 		}
-		if doc.Club != "" {
-			alt = append(alt, doc.Club+" "+doc.Name)
+		if liveClub != "" {
+			alt = append(alt, liveClub+" "+doc.Name)
 		}
 		s.mu.RLock()
 		hasPhoto := s.photos[slug]
@@ -2059,10 +2210,10 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		if doc.Bio.Country != "" {
 			person["nationality"] = map[string]any{"@type": "Country", "name": doc.Bio.Country}
 		}
-		if doc.Club != "" {
-			aff := map[string]any{"@type": "SportsTeam", "name": doc.Club}
-			if doc.ClubU != "" {
-				aff["url"] = langPublicBase(seg) + "team/" + doc.ClubU
+		if liveClub != "" {
+			aff := map[string]any{"@type": "SportsTeam", "name": liveClub}
+			if liveClubU != "" {
+				aff["url"] = langPublicBase(seg) + "team/" + liveClubU
 			}
 			person["affiliation"] = aff
 			person["memberOf"] = aff
@@ -2088,7 +2239,7 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		}
 	}
 
-	signedClub := playerClubSigned(doc)
+	signedClub := liveClubSigned || playerClubSigned(doc)
 	var h strings.Builder
 	h.WriteString(`<article>`)
 	var lead strings.Builder
@@ -2104,12 +2255,12 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 	if doc.Bio.Country != "" {
 		lead.WriteString(" from " + html.EscapeString(doc.Bio.Country))
 	}
-	if doc.Club != "" {
+	if liveClub != "" {
 		clubVerb := ", playing for "
 		if signedClub {
 			clubVerb = ", signed with "
 		}
-		lead.WriteString(clubVerb + s.linkEntity(seg, "team", doc.ClubU, doc.Club))
+		lead.WriteString(clubVerb + s.linkEntity(seg, "team", liveClubU, liveClub))
 	}
 	lead.WriteString(fmt.Sprintf(": <strong>%s pro games</strong> (%s wins, %.2f KDA across %d unique champions).", fmtInt(doc.G), fmtPct(doc.W, doc.G), doc.KDA, doc.NChamps))
 	h.WriteString(`<p>` + lead.String() + `</p>`)
@@ -2118,7 +2269,7 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 		{"", "Overview"}, {"stats", "Stats"}, {"champions", "Champions"}, {"matches", "Matches"}, {"career", "Career"},
 	})
 
-	clubCell := s.linkEntity(seg, "team", doc.ClubU, doc.Club)
+	clubCell := s.linkEntity(seg, "team", liveClubU, liveClub)
 	if signedClub && clubCell != "" {
 		clubCell += " (Signed)"
 	}

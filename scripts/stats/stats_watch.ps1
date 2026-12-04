@@ -24,11 +24,16 @@ try {
     $movesScript = "C:\Sites\riftwise-build\scripts\refresh_moves.ps1"
     $movesLive = "C:\inetpub\wwwroot\riftwise\stats\moves-live.json"
     $latestJson = "C:\inetpub\wwwroot\riftwise\stats\latest.json"
-    if ((Test-Path $movesScript) -and (Test-Path $latestJson) -and -not (Test-Path (Join-Path $Data "pro_games_catalog.db-journal"))) {
+    $catDb = Join-Path $Data "pro_games_catalog.db"
+    $catWal = Get-Item "$catDb-wal" -ErrorAction SilentlyContinue
+    $catInputs = @($movesScript, $latestJson, $catDb)
+    if ($catWal -and $catWal.Length -gt 0) { $catInputs += $catWal.FullName }
+    if ((Test-Path $movesScript) -and (Test-Path $latestJson) -and -not (Test-Path "$catDb-journal")) {
         try {
             $mlTime = if (Test-Path $movesLive) { (Get-Item $movesLive).LastWriteTime } else { [datetime]::MinValue }
-            $srcMax = (Get-Item $movesScript, $latestJson, (Join-Path $Data "pro_games_catalog.db") -ErrorAction SilentlyContinue | Measure-Object LastWriteTime -Maximum).Maximum
-            if (-not (Test-Path $movesLive) -or ($srcMax -and $srcMax -gt $mlTime)) {
+            $srcMax = (Get-Item $catInputs -ErrorAction SilentlyContinue | Measure-Object LastWriteTime -Maximum).Maximum
+            $walSettled = (-not $catWal) -or ($catWal.Length -eq 0) -or (((Get-Date) - $catWal.LastWriteTime).TotalSeconds -ge 10)
+            if ($walSettled -and (-not (Test-Path $movesLive) -or ($srcMax -and $srcMax -gt $mlTime))) {
                 & $movesScript
                 Say "refreshed moves-live.json"
             }
@@ -59,6 +64,9 @@ try {
         if (Test-Path $p) {
             $m = (Get-Item $p).LastWriteTime
             if ($m -gt $changed) { $m_dt = $m; $changed = $m_dt }
+        }
+        if ($wal -and $wal.Length -gt 0 -and $wal.LastWriteTime -gt $changed) {
+            $changed = $wal.LastWriteTime
         }
     }
     $last = ($task | Get-ScheduledTaskInfo).LastRunTime

@@ -413,3 +413,52 @@ func TestCrawlBudgetSitemapFocus(t *testing.T) {
 func (s *store) serveOpenSearchHTTPForTest(w http.ResponseWriter) {
 	serveOpenSearch(w)
 }
+
+func TestSSRLiveMovesOverlayOnTeamAndPlayer(t *testing.T) {
+	s := richTestSite(t)
+	hub := filepath.Join(s.site, "stats", "20261015000000", "hub")
+
+	if err := os.WriteFile(filepath.Join(hub, "team", "optic-gaming.json"), []byte(`{
+		"name":"OpTic Gaming","u":"optic-gaming","region":"North America","codes":["OPT"],"disbanded":0,"g":77,"w":31,"sg":75,"sw":31,
+		"from":"2018-01-20","to":"2026-08-11","roster":[{"y":"2026","p":[{"n":"Crown","u":"crown","g":39,"r":"Mid"}]}]
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.site, "stats", "moves-live.json"), []byte(`{
+		"since":"2026-07-01",
+		"list":[
+			{"d":"2026-12-04","n":"Faker","u":"faker","r":"Mid","from":{"n":"T1","u":"t1","to":"2026-11-09"},"to":{"n":"OpTic Gaming","u":"optic-gaming","g":0},"g":1755},
+			{"d":"2026-12-04","n":"Crown","u":"crown","r":"Mid","from":{"n":"OpTic Gaming","u":"optic-gaming","to":"2026-08-11"},"to":{"n":"T1","u":"t1","g":0},"g":300}
+		],
+		"expiring":[]
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.version = ""
+	s.checked = time.Time{}
+	s.mu.Unlock()
+	s.refresh()
+
+	opt := get(s, "/riftwise/team/optic-gaming").Body.String()
+	for _, want := range []string{
+		`Current Starters`,
+		`<a href="/player/faker">Faker</a> (Signed)`,
+		`"url":"https://riftwise.gg/player/faker"`,
+	} {
+		if !strings.Contains(opt, want) {
+			t.Errorf("optic-gaming live moves overlay missing %q", want)
+		}
+	}
+
+	fk := get(s, "/riftwise/player/faker").Body.String()
+	for _, want := range []string{
+		`signed with <a href="/team/optic-gaming">OpTic Gaming</a>`,
+		`<a href="/team/optic-gaming">OpTic Gaming</a> (Signed)`,
+		`"name":"OpTic Gaming"`,
+	} {
+		if !strings.Contains(fk, want) {
+			t.Errorf("faker live moves overlay missing %q", want)
+		}
+	}
+}

@@ -10,10 +10,11 @@ import type { AppSettings } from "../../types";
 import { loadSettings, saveSettings } from "../../api";
 import { applyTheme, DEFAULT_THEME, TEAM_THEME_BY_SLUG, type ThemeName } from "../../theme";
 import { winRate } from "../../stats";
-import { bare, loadHubTeam, loadPlayerGames, loadTeamGames, loadTeamGames2y, matchesChampSearch, normText, prettySlug, resolveChampSlug, resolveEventSlug, resolveLeagueSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp, searchAlias } from "../../hub/data";
+import { bare, loadHubTeam, loadMoves, loadPlayerGames, loadTeamGames, loadTeamGames2y, matchesChampSearch, normText, prettySlug, resolveChampSlug, resolveEventSlug, resolveLeagueSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp, searchAlias } from "../../hub/data";
+import { normalizeRole } from "../../hub/champAgg";
 import { currentHubRoute, hubShareUrl, navigateHub, type HubRoute } from "../../hub/route";
 import { PageTabs, type PageTab } from "./PageTabs";
-import type { HubTeam, PlayerGameRow, TeamGameRow } from "../../hub/types";
+import type { HubTeam, PlayerGameRow, RosterMovesFile, TeamGameRow } from "../../hub/types";
 import { useDDragon } from "../../hub/ddragon";
 import { TeamSeriesArchive } from "./Archives";
 import { PeriodPicker, QuickPeriods, TeamPeriodStats, playstyleTags } from "./PeriodStats";
@@ -33,12 +34,64 @@ import { useTeamLogo } from "../../hub/riotCatalog";
 
 const select = "bg-rw-bg border border-rw-border rounded-lg px-2 py-1 text-xs text-rw-text";
 
+const STARTER_ROLE_ORDER = ["Top", "Jungle", "Mid", "Bot", "Support"] as const;
+
+/** Merge fast-refreshed moves-live signings/departures onto static team starters before the next full build. */
+export function mergeTeamLiveStarters(
+  teamSlug: string,
+  starters?: [string, string, string][],
+  movesList?: RosterMovesFile["list"],
+): { starters: [string, string, string][]; liveSigned: Set<string> } {
+  const liveSigned = new Set<string>();
+  const base = starters ? [...starters] : [];
+  if (!movesList || movesList.length === 0) {
+    return { starters: base, liveSigned };
+  }
+  const latestByPlayer = new Map<string, RosterMovesFile["list"][number]>();
+  for (const m of movesList) {
+    const pSlug = resolvePlayerSlug(m.u || m.n) || m.u;
+    if (pSlug && !latestByPlayer.has(pSlug)) {
+      latestByPlayer.set(pSlug, m);
+    }
+  }
+  const departed = new Set<string>();
+  const arrivals: [string, string, string][] = [];
+  for (const [pSlug, m] of latestByPlayer) {
+    const fromSlug = resolveTeamAlias(m.from.u || m.from.n) || m.from.u;
+    const toSlug = resolveTeamAlias(m.to.u || m.to.n) || m.to.u;
+    if (toSlug === teamSlug && m.to.g === 0) {
+      const role = (m.r ? normalizeRole(m.r) : null) || "";
+      if (role) arrivals.push([m.n, pSlug, role]);
+    } else if (fromSlug === teamSlug && toSlug !== teamSlug && (!m.from.to || m.d >= m.from.to)) {
+      departed.add(pSlug);
+    }
+  }
+  const merged = base.filter(([, su]) => !departed.has(su));
+  const usedSlugs = new Set(merged.map(([, su]) => su).filter(Boolean));
+  const usedRoles = new Set(merged.map(([, , sr]) => sr));
+  for (const [sn, su, sr] of arrivals) {
+    if (usedSlugs.has(su) || usedRoles.has(sr)) continue;
+    merged.push([sn, su, sr]);
+    usedSlugs.add(su);
+    usedRoles.add(sr);
+    liveSigned.add(su);
+  }
+  const orderIdx = (r: string) => {
+    const idx = STARTER_ROLE_ORDER.indexOf(r as (typeof STARTER_ROLE_ORDER)[number]);
+    return idx >= 0 ? idx : STARTER_ROLE_ORDER.length;
+  };
+  merged.sort((a, b) => orderIdx(a[2]) - orderIdx(b[2]));
+  return { starters: merged, liveSigned };
+}
+
 /** Show the Current lineup strip when starters include a new signing or have open slots after departures. */
 export function shouldShowCurrentStarters(
   starters?: [string, string, string][],
   latestRosterPlayers?: { u?: string | null }[],
+  liveSigned?: Set<string>,
 ): boolean {
   if (!starters || starters.length === 0) return false;
+  if (liveSigned && liveSigned.size > 0 && starters.some(([, su]) => liveSigned.has(su))) return true;
   const latestSlugs = new Set((latestRosterPlayers || []).map((x) => x.u).filter(Boolean));
   const hasVacancy = starters.length < 5 && latestSlugs.size > starters.length;
   return hasVacancy || starters.some(([, su]) => !latestSlugs.has(su));
@@ -284,7 +337,12 @@ const TeamView: React.FC<{
     setRosterYear(initialRosterYear);
   }, [initialRosterYear]);
   const activeRoster = (overview ? t.roster.find((r) => r.y === rosterYear) || t.roster[0] : t.roster[0]);
-  const showCurrentStarters = overview && shouldShowCurrentStarters(t.starters, t.roster[0]?.p);
+  const liveMoves = useLoad(loadMoves, []);
+  const { starters: currentStarters, liveSigned } = useMemo(
+    () => mergeTeamLiveStarters(t.u, t.starters, liveMoves.data?.list),
+    [t.u, t.starters, liveMoves.data?.list],
+  );
+  const showCurrentStarters = overview && shouldShowCurrentStarters(currentStarters, t.roster[0]?.p, liveSigned);
   // this year's roster on the Overview (with 1-click year pills for every historical season), every year's under History
   const rosterSection = t.roster.length > 0 && (
     <Section
@@ -407,7 +465,7 @@ const TeamView: React.FC<{
             >
               {tl("Roster builder")} →
             </HubLink>
-            {((t.starters && t.starters.length > 0) ||
+            {((currentStarters && currentStarters.length > 0) ||
               (t.contracts && Object.keys(t.contracts).length > 0) ||
               t.years.some((y) => Number(y.y) >= new Date().getFullYear() - 1)) && (
               <HubLink
@@ -428,14 +486,14 @@ const TeamView: React.FC<{
       }
     >
       <div className="space-y-2">
-        {showCurrentStarters && t.starters && (() => {
+        {showCurrentStarters && currentStarters.length > 0 && (() => {
           const latestSlugs = new Set((t.roster[0]?.p || []).map((x) => x.u).filter(Boolean));
           return (
             <div className="text-xs flex flex-wrap items-center gap-x-2.5 gap-y-1.5 pb-1.5 border-b border-rw-border/60">
               <span className="text-rw-accent font-semibold whitespace-nowrap">{tl("Current")}</span>
-              {t.starters.map(([sn, su, sr]) => {
+              {currentStarters.map(([sn, su, sr]) => {
                 const ct = t.contracts?.[su];
-                const isNewSigning = !latestSlugs.has(su);
+                const isNewSigning = !latestSlugs.has(su) || liveSigned.has(su);
                 return (
                   <span key={su + sr} className="inline-flex items-center gap-1.5 whitespace-nowrap">
                     <HubLink to={{ kind: "player", slug: su }} className="shrink-0 hover:opacity-80" title={sn}>
