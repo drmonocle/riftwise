@@ -36,7 +36,7 @@ import (
 )
 
 const (
-	version  = "1.6.57" // the app's version (package.json; npm run set-version), reported by the health check
+	version  = "1.6.58" // the app's version (package.json; npm run set-version), reported by the health check
 	basePath = "/riftwise/" // what IIS forwards here
 	perMap   = 45000        // URLs per sitemap file (the limit is 50,000)
 )
@@ -346,6 +346,9 @@ type store struct {
 	ssrMu       sync.Mutex
 	ssrCache    map[string]ssrResult
 	ssrVer      string
+	movesVer    string
+	movesStamp  int64
+	movesCache  *ssrMovesDoc
 	failed      string // a build without hub files (logged once, not retried)
 	indexHTML   string
 	indexMod    time.Time

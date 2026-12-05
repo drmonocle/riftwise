@@ -456,17 +456,18 @@ func TestSSRLiveMovesOverlayOnTeamAndPlayer(t *testing.T) {
 		`signed with <a href="/team/optic-gaming">OpTic Gaming</a>`,
 		`<a href="/team/optic-gaming">OpTic Gaming</a> (Signed)`,
 		`"name":"OpTic Gaming"`,
+		`Mid, signed with OpTic Gaming.`,
 	} {
 		if !strings.Contains(fk, want) {
 			t.Errorf("faker live moves overlay missing %q", want)
 		}
 	}
 
-	// Updating moves-live.json must invalidate already-cached team and player SSR entries without a version bump.
+	// Updating moves-live.json must invalidate already-cached team and player SSR entries (and meta title/desc) without a version bump.
 	if err := os.WriteFile(filepath.Join(s.site, "stats", "moves-live.json"), []byte(`{
 		"since":"2026-07-01",
 		"list":[
-			{"d":"2026-12-05","n":"Faker","u":"faker","r":"Mid","from":{"n":"OpTic Gaming","u":"optic-gaming","to":"2026-12-04"},"to":{"n":"T1","u":"t1","g":0},"g":1755}
+			{"d":"2026-12-05","n":"Faker","u":"faker","r":"Mid","from":{"n":"OpTic Gaming","u":"optic-gaming","to":"2026-12-04"},"to":{"n":"G2","u":"g2","g":0},"g":1755}
 		],
 		"expiring":[]
 	}`), 0o644); err != nil {
@@ -483,5 +484,8 @@ func TestSSRLiveMovesOverlayOnTeamAndPlayer(t *testing.T) {
 	fk2 := get(s, "/riftwise/player/faker").Body.String()
 	if strings.Contains(fk2, `signed with <a href="/team/optic-gaming">OpTic Gaming</a>`) {
 		t.Error("cached faker player SSR did not refresh after moves-live.json changed")
+	}
+	if !strings.Contains(fk2, "<title>Faker (G2) LoL – pro stats, champions &amp; career | RiftWise</title>") {
+		t.Errorf("faker live moves overlay did not update <title> to new short club G2")
 	}
 }

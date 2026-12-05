@@ -512,7 +512,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="font-head text-xl font-bold text-rw-text leading-tight">{tl("Roster moves")}</h1>
+        <h1 className="font-head text-xl font-bold text-rw-text leading-tight">{movesPageTitle(tab)}</h1>
         <div className="flex flex-wrap items-center gap-1.5">
           <button type="button" onClick={() => setParam("tab", null)} aria-pressed={tab === "moves"} className={tabBtn(tab === "moves")}>
             {tl("Transfers")}
@@ -734,7 +734,7 @@ export const MovesPage: React.FC<{ query?: string }> = ({ query }) => {
                               {tl("Expiring contracts")} ({fmtNum(filteredExpiring.length)}) →
                             </button>
                           )}
-                          {(leagueFilter || roleFilter || search.trim()) && (
+                          {hasActiveFilter && (
                             <button
                               type="button"
                               onClick={() => {

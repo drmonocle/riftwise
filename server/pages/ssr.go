@@ -893,6 +893,30 @@ func (s *store) readMovesJSON(ver string, out any) bool {
 	return s.readHubJSON(ver, "moves.json", out)
 }
 
+func (s *store) getMovesDoc(ver string) (ssrMovesDoc, bool) {
+	stamp := s.movesLiveStamp()
+	s.ssrMu.Lock()
+	if s.movesCache != nil && s.movesVer == ver && s.movesStamp == stamp {
+		doc := *s.movesCache
+		s.ssrMu.Unlock()
+		return doc, true
+	}
+	s.ssrMu.Unlock()
+
+	var doc ssrMovesDoc
+	if !s.readMovesJSON(ver, &doc) {
+		return ssrMovesDoc{}, false
+	}
+
+	s.ssrMu.Lock()
+	s.movesVer = ver
+	s.movesStamp = stamp
+	copyDoc := doc
+	s.movesCache = &copyDoc
+	s.ssrMu.Unlock()
+	return doc, true
+}
+
 // enrichEntityMeta refines English entity <title> and <meta name="description"> to match high-volume search
 // queries ("OpTic Gaming LoL", "OPT LoL", "Faker T1 LoL", "LCK LoL") while keeping <= maxTitle chars (no "…").
 // Applies only when the entity's JSON exists in stats/<ver>/hub/, preserving all synthetic unit fixtures in pages_test.go.
@@ -968,19 +992,34 @@ func (s *store) enrichEntityMeta(kind, slug, origTitle, origDesc string) (string
 		if !s.readHubJSON(ver, filepath.Join("player", slug+".json"), &doc) || doc.Name == "" {
 			return origTitle, origDesc
 		}
+		club := doc.Club
+		desc := origDesc
+		if mv, ok := s.getMovesDoc(ver); ok && len(mv.List) > 0 {
+			pSlug := doc.U
+			if pSlug == "" {
+				pSlug = slug
+			}
+			liveClub, _, liveSigned := s.resolvePlayerLiveClub(doc.Club, doc.ClubU, doc.ClubTo, pSlug, mv.List)
+			if liveSigned && liveClub != "" {
+				club = liveClub
+				if doc.Club != "" && liveClub != doc.Club && strings.Contains(desc, " for "+doc.Club+".") {
+					desc = strings.Replace(desc, " for "+doc.Club+".", ", signed with "+liveClub+".", 1)
+				}
+			}
+		}
 		var cands []string
-		if doc.Club != "" && utf8.RuneCountInString(doc.Club) <= 10 && !strings.Contains(doc.Name, doc.Club) {
+		if club != "" && utf8.RuneCountInString(club) <= 10 && !strings.Contains(doc.Name, club) {
 			cands = append(cands,
-				doc.Name+" ("+doc.Club+") LoL – pro stats, champions & career"+brand,
-				doc.Name+" ("+doc.Club+") LoL – pro stats & career"+brand,
+				doc.Name+" ("+club+") LoL – pro stats, champions & career"+brand,
+				doc.Name+" ("+club+") LoL – pro stats & career"+brand,
 			)
 		}
 		cands = append(cands, doc.Name+" LoL – pro stats, champions & career"+brand)
-		if doc.Club != "" && utf8.RuneCountInString(doc.Club) <= 10 && !strings.Contains(doc.Name, doc.Club) {
-			cands = append(cands, doc.Name+" ("+doc.Club+") LoL stats"+brand)
+		if club != "" && utf8.RuneCountInString(club) <= 10 && !strings.Contains(doc.Name, club) {
+			cands = append(cands, doc.Name+" ("+club+") LoL stats"+brand)
 		}
 		cands = append(cands, doc.Name+" LoL pro stats"+brand)
-		return firstValidTitle(cands, origTitle), origDesc
+		return firstValidTitle(cands, origTitle), desc
 	case "champ":
 		var doc ssrChampDoc
 		if !s.readHubJSON(ver, filepath.Join("champ", slug+".json"), &doc) || doc.Name == "" {
@@ -1238,28 +1277,7 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 
 	moves := home.Moves
 	expiring := home.Expiring
-	var mv struct {
-		List []struct {
-			D  string `json:"d"`
-			N  string `json:"n"`
-			U  string `json:"u"`
-			R  string `json:"r"`
-			To struct {
-				N string `json:"n"`
-				U string `json:"u"`
-				G int    `json:"g"`
-			} `json:"to"`
-		} `json:"list"`
-		Expiring []struct {
-			N  string `json:"n"`
-			U  string `json:"u"`
-			R  string `json:"r"`
-			T  string `json:"t"`
-			Tu string `json:"tu"`
-			Ct string `json:"ct"`
-		} `json:"expiring"`
-	}
-	if s.readMovesJSON(ver, &mv) {
+	if mv, ok := s.getMovesDoc(ver); ok {
 		if len(mv.List) > 0 && (len(moves) == 0 || mv.List[0].D >= moves[0].D) {
 			seenMove := map[string]bool{}
 			moves = nil
@@ -1289,7 +1307,17 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 			if n > 6 {
 				n = 6
 			}
-			expiring = mv.Expiring[:n]
+			expiring = make([]struct {
+				N  string `json:"n"`
+				U  string `json:"u"`
+				R  string `json:"r"`
+				T  string `json:"t"`
+				Tu string `json:"tu"`
+				Ct string `json:"ct"`
+			}, n)
+			for i := 0; i < n; i++ {
+				expiring[i] = mv.Expiring[i]
+			}
 		}
 	}
 
@@ -1476,32 +1504,8 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 		res.html = h.String()
 		return res
 	case "moves":
-		var mv struct {
-			List []struct {
-				D    string `json:"d"`
-				N    string `json:"n"`
-				U    string `json:"u"`
-				R    string `json:"r"`
-				From struct {
-					N string `json:"n"`
-					U string `json:"u"`
-				} `json:"from"`
-				To struct {
-					N string `json:"n"`
-					U string `json:"u"`
-					G int    `json:"g"`
-				} `json:"to"`
-			} `json:"list"`
-			Expiring []struct {
-				N  string `json:"n"`
-				U  string `json:"u"`
-				R  string `json:"r"`
-				T  string `json:"t"`
-				Tu string `json:"tu"`
-				Ct string `json:"ct"`
-			} `json:"expiring"`
-		}
-		if !s.readMovesJSON(ver, &mv) {
+		mv, ok := s.getMovesDoc(ver)
+		if !ok {
 			return res
 		}
 		base := langBasePath(seg)
@@ -1645,6 +1649,20 @@ type ssrMoveItem struct {
 	} `json:"to"`
 }
 
+type ssrMoveExpiring struct {
+	N  string `json:"n"`
+	U  string `json:"u"`
+	R  string `json:"r"`
+	T  string `json:"t"`
+	Tu string `json:"tu"`
+	Ct string `json:"ct"`
+}
+
+type ssrMovesDoc struct {
+	List     []ssrMoveItem     `json:"list"`
+	Expiring []ssrMoveExpiring `json:"expiring"`
+}
+
 func (s *store) canonTeamSlug(raw string) string {
 	if raw == "" {
 		return ""
@@ -1770,10 +1788,7 @@ func (s *store) buildTeamSSR(ver, seg, slug, tab, canonical string) ssrResult {
 	if !s.readHubJSON(ver, filepath.Join("team", slug+".json"), &doc) || doc.Name == "" {
 		return ssrResult{}
 	}
-	var mv struct {
-		List []ssrMoveItem `json:"list"`
-	}
-	s.readMovesJSON(ver, &mv)
+	mv, _ := s.getMovesDoc(ver)
 	starters, liveSigned := s.mergeTeamLiveStarters(slug, doc.Starters, mv.List)
 	var res ssrResult
 
@@ -2167,10 +2182,7 @@ func (s *store) buildPlayerSSR(ver, seg, slug, tab, canonical string) ssrResult 
 	if !s.readHubJSON(ver, filepath.Join("player", slug+".json"), &doc) || doc.Name == "" {
 		return ssrResult{}
 	}
-	var mv struct {
-		List []ssrMoveItem `json:"list"`
-	}
-	s.readMovesJSON(ver, &mv)
+	mv, _ := s.getMovesDoc(ver)
 	pSlug := doc.U
 	if pSlug == "" {
 		pSlug = slug
