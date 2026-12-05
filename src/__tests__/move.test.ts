@@ -118,6 +118,7 @@ describe("buildMovesParamQuery", () => {
     expect(buildMovesParamQuery("tab=contracts", "q", "Caps", "Caps")).toBe("tab=contracts&q=Caps");
     expect(buildMovesParamQuery("team=t1&role=Mid", "q", null, "")).toBe("role=Mid");
     expect(buildMovesParamQuery("team=t1", "role", "Mid", "")).toBe("role=Mid");
+    expect(buildMovesParamQuery("tab=contracts&year=2027&q=T1", "tab", null, "T1")).toBe("q=T1");
   });
 });
 

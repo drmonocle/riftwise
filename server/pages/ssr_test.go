@@ -488,4 +488,58 @@ func TestSSRLiveMovesOverlayOnTeamAndPlayer(t *testing.T) {
 	if !strings.Contains(fk2, "<title>Faker (G2) LoL – pro stats, champions &amp; career | RiftWise</title>") {
 		t.Errorf("faker live moves overlay did not update <title> to new short club G2")
 	}
+	if !strings.Contains(fk2, `Mid, signed with G2.`) {
+		t.Errorf("faker live moves overlay did not update meta description for G2")
+	}
+
+	// Post-build signed player (playerClubSigned true, no live override) and free-agent live signing both enrich meta description.
+	if err := os.WriteFile(filepath.Join(hub, "seo", "player.tsv"), []byte(
+		"faker\tFaker – pro stats, champions and career | RiftWise\tFaker (Lee Sang-hyeok), Mid for T1. 1,755 pro games, KDA 4.08.\t1\tFaker summary.\n"+
+			"crown\tCrown – pro stats, champions and career | RiftWise\tCrown: 300 pro games.\t1\n"+
+			"doran\tDoran – pro stats, champions and career | RiftWise\tDoran (Choi Hyeon-jun), Top for Dplus Kia. 967 pro games, KDA 2.99.\t1\n"+
+			"apa\tAPA – pro stats, champions and career | RiftWise\tAPA (Eain Stearns), Mid. 668 pro games, KDA 3.64.\t1\n",
+	), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hub, "player", "doran.json"), []byte(`{
+		"name":"Doran","u":"doran","role":"Top","club":"Dplus Kia","clubU":"dplus-kia","clubTo":"2023-11-01","g":967,"w":618,"k":2000,"d":1800,"a":3380,"kda":2.99,"nChamps":50,
+		"bio":{"real":"Choi Hyeon-jun","country":"South Korea"},
+		"teams":[{"n":"Dplus Kia","u":"dplus-kia","g":100,"w":60,"from":"2023-01-01","to":"2023-11-01"},{"n":"T1","u":"t1","g":120,"w":80,"from":"2025-01-01","to":"2026-11-01"}]
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(hub, "player", "apa.json"), []byte(`{
+		"name":"APA","u":"apa","role":"Mid","g":668,"w":374,"k":1800,"d":1400,"a":3300,"kda":3.64,"nChamps":45,
+		"bio":{"real":"Eain Stearns","country":"United States"},
+		"teams":[{"n":"Team Liquid","u":"team-liquid","g":300,"w":180,"from":"2023-06-01","to":"2026-10-01"}]
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(s.site, "stats", "moves-live.json"), []byte(`{
+		"since":"2026-07-01",
+		"list":[
+			{"d":"2026-12-05","n":"APA","u":"apa","r":"Mid","from":{"n":"Team Liquid","u":"team-liquid","to":"2026-10-01"},"to":{"n":"Cloud9","u":"cloud9","g":0},"g":668}
+		],
+		"expiring":[]
+	}`), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	future2 := time.Now().Add(4 * time.Second)
+	if err := os.Chtimes(filepath.Join(s.site, "stats", "moves-live.json"), future2, future2); err != nil {
+		t.Fatal(err)
+	}
+	s.mu.Lock()
+	s.version = ""
+	s.checked = time.Time{}
+	s.mu.Unlock()
+	s.refresh()
+
+	dor := get(s, "/riftwise/player/doran").Body.String()
+	if !strings.Contains(dor, `Top, signed with Dplus Kia.`) {
+		t.Errorf("post-build signed player meta description did not switch to signed with: %s", dor)
+	}
+	apa := get(s, "/riftwise/player/apa").Body.String()
+	if !strings.Contains(apa, `Mid, signed with Cloud9.`) || !strings.Contains(apa, `<title>APA (Cloud9) LoL – pro stats, champions &amp; career | RiftWise</title>`) {
+		t.Errorf("free-agent live signing did not enrich meta title/description: %s", apa)
+	}
 }

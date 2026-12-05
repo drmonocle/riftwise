@@ -994,17 +994,23 @@ func (s *store) enrichEntityMeta(kind, slug, origTitle, origDesc string) (string
 		}
 		club := doc.Club
 		desc := origDesc
+		liveSigned := false
 		if mv, ok := s.getMovesDoc(ver); ok && len(mv.List) > 0 {
 			pSlug := doc.U
 			if pSlug == "" {
 				pSlug = slug
 			}
-			liveClub, _, liveSigned := s.resolvePlayerLiveClub(doc.Club, doc.ClubU, doc.ClubTo, pSlug, mv.List)
-			if liveSigned && liveClub != "" {
+			liveClub, _, ls := s.resolvePlayerLiveClub(doc.Club, doc.ClubU, doc.ClubTo, pSlug, mv.List)
+			if ls && liveClub != "" {
 				club = liveClub
-				if doc.Club != "" && liveClub != doc.Club && strings.Contains(desc, " for "+doc.Club+".") {
-					desc = strings.Replace(desc, " for "+doc.Club+".", ", signed with "+liveClub+".", 1)
-				}
+				liveSigned = true
+			}
+		}
+		if (liveSigned || playerClubSigned(doc)) && club != "" {
+			if doc.Club != "" && strings.Contains(desc, " for "+doc.Club+".") {
+				desc = strings.Replace(desc, " for "+doc.Club+".", ", signed with "+club+".", 1)
+			} else if doc.Club == "" && doc.Role != "" && strings.Contains(desc, ", "+doc.Role+". ") {
+				desc = strings.Replace(desc, ", "+doc.Role+". ", ", "+doc.Role+", signed with "+club+". ", 1)
 			}
 		}
 		var cands []string

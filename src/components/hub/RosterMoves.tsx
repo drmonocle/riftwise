@@ -391,6 +391,9 @@ export function buildMovesParamQuery(currentQuery: string, key: string, val: str
   }
   if (!val) {
     next.delete(key);
+    if (key === "tab") {
+      next.delete("year");
+    }
     if (key === "q") {
       next.delete("team");
       next.delete("player");
