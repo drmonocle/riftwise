@@ -1308,7 +1308,7 @@ func (s *store) buildHomeSSR(seg, _ string) ssrResult {
 				}
 			}
 		}
-		if len(expiring) == 0 && len(mv.Expiring) > 0 {
+		if len(mv.Expiring) > 0 {
 			n := len(mv.Expiring)
 			if n > 6 {
 				n = 6
@@ -1594,6 +1594,7 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 		}
 		var h strings.Builder
 		h.WriteString(`<article><p>Pro League of Legends roster moves, offseason signings, and expiring player contracts.</p>`)
+		h.WriteString(`<nav aria-label="Related sections" style="margin:8px 0 14px"><a href="` + base + `stats/gm">Roster Builder</a> · <a href="` + base + `stats/rankings">Power Rankings</a> · <a href="` + base + `stats/players">Players</a> · <a href="` + base + `stats/teams">Teams</a></nav>`)
 		if len(mRows) > 0 {
 			writeTable(&h, "Recent Roster Moves & Signings", []string{"Date", "Player", "Role", "From", "To"}, mRows)
 		}

@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
 import { buildMovesLeagueOptions, buildMovesParamQuery, hasActiveMovesFilter, movesPageTitle, movesSearchFromParams, movesTabCount } from "../components/hub/RosterMoves";
+import { pickSpotlightExpiring, pickSpotlightMoves } from "../components/hub/HubHome";
 import { mergeTeamLiveStarters, shouldShowCurrentStarters, teamRosterBuilderQuery } from "../components/hub/TeamPage";
 import { isPlayerClubSigned, playerLastGameDate, resolvePlayerLiveClub } from "../components/hub/PlayerPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
@@ -261,5 +262,22 @@ describe("mergeTeamLiveStarters & resolvePlayerLiveClub", () => {
       clubU: "future",
       liveSigned: false,
     });
+  });
+
+  it("picks spotlight moves using canonical top leagues and prefers live expiring contracts", () => {
+    const picked = pickSpotlightMoves(
+      [
+        { d: "2026-12-05", n: "Baus", u: "baus", r: "Top", from: { n: "Los Ratones", u: "los-ratones", to: "2026-11-01" }, to: { n: "G2 Esports", u: "g2-esports", g: 0 }, g: 40, lu: "lec" },
+        ...moves,
+      ],
+      [],
+      new Set(["lol-emea-championship", "lol-champions-korea"]),
+    );
+    expect(picked.map((m) => m.u)).toEqual(["baus", "haetae", "duro"]);
+
+    const liveExp = [{ n: "Caps", u: "caps", r: "Mid", t: "G2 Esports", tu: "g2-esports", ct: "2027-11-15", g: 1021, gy: 120 }];
+    const homeExp = [{ n: "Faker", u: "faker", r: "Mid", t: "T1", tu: "t1", ct: "2026-12-31", g: 1755, gy: 150 }];
+    expect(pickSpotlightExpiring(liveExp, homeExp).map((e) => e.u)).toEqual(["caps"]);
+    expect(pickSpotlightExpiring([], homeExp).map((e) => e.u)).toEqual(["faker"]);
   });
 });

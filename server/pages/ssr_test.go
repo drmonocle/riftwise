@@ -303,7 +303,7 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 		t.Error("/stats/data missing Dataset JSON-LD")
 	}
 	mv := get(s, "/riftwise/stats/moves").Body.String()
-	for _, want := range []string{`Recent Roster Moves`, `Expiring Contracts`, `<a href="/team/t1">T1</a> (Signed)`, `<a href="/player/faker">Faker</a>`, `2027-11-19`, `"@type":"CollectionPage"`, `"@type":"ItemList"`, `https://riftwise.gg/player/faker`, `href="/stats/moves"`, `href="/stats/weekly"`} {
+	for _, want := range []string{`Recent Roster Moves`, `Expiring Contracts`, `<a href="/team/t1">T1</a> (Signed)`, `<a href="/player/faker">Faker</a>`, `2027-11-19`, `"@type":"CollectionPage"`, `"@type":"ItemList"`, `https://riftwise.gg/player/faker`, `href="/stats/moves"`, `href="/stats/weekly"`, `href="/stats/gm"`, `href="/stats/rankings"`} {
 		if !strings.Contains(mv, want) {
 			t.Errorf("/stats/moves SSR missing %q", want)
 		}
@@ -520,7 +520,7 @@ func TestSSRLiveMovesOverlayOnTeamAndPlayer(t *testing.T) {
 		"list":[
 			{"d":"2026-12-05","n":"APA","u":"apa","r":"Mid","from":{"n":"Team Liquid","u":"team-liquid","to":"2026-10-01"},"to":{"n":"Cloud9","u":"cloud9","g":0},"g":668}
 		],
-		"expiring":[]
+		"expiring":[{"n":"Crown","u":"crown","r":"Mid","t":"OpTic Gaming","tu":"optic-gaming","ct":"2027-11-20"}]
 	}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -541,5 +541,9 @@ func TestSSRLiveMovesOverlayOnTeamAndPlayer(t *testing.T) {
 	apa := get(s, "/riftwise/player/apa").Body.String()
 	if !strings.Contains(apa, `Mid, signed with Cloud9.`) || !strings.Contains(apa, `<title>APA (Cloud9) LoL – pro stats, champions &amp; career | RiftWise</title>`) {
 		t.Errorf("free-agent live signing did not enrich meta title/description: %s", apa)
+	}
+	homeLive := get(s, "/riftwise/").Body.String()
+	if !strings.Contains(homeLive, `<a href="/player/crown">Crown</a>`) || !strings.Contains(homeLive, `2027-11-20`) {
+		t.Errorf("home SSR did not prefer live moves-live.json expiring contracts: %s", homeLive)
 	}
 }

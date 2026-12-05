@@ -17,7 +17,7 @@ import { fmtRating, RatingBadge } from "./PlayerRating";
 import { useRecentPages } from "../../hub/recent";
 import { loadPopular } from "../../hub/popular";
 import { champName } from "../../champions";
-import type { EventListItem, HubHome as HubHomeData, HubMeta, PatchMove, PatchRow, RatingRow } from "../../hub/types";
+import type { EventListItem, ExpiringContractRow, HubHome as HubHomeData, HubMeta, PatchMove, PatchRow, RatingRow, RosterMovesFile } from "../../hub/types";
 import { HubRoute, navigateHub } from "../../hub/route";
 import { HubSearch } from "./HubSearch";
 import { IS_WEB } from "../../platform";
@@ -721,6 +721,43 @@ const FeaturedMatch: React.FC<{
 
 // ── The event that is on ──────────────────────────────────────────────────
 
+/** Pick the top-league offseason spotlight moves, resolving league aliases and keeping live moves fresh. */
+export function pickSpotlightMoves(
+  liveMoves: RosterMovesFile["list"] | undefined,
+  homeMoves: RosterMovesFile["list"] | undefined,
+  topLeagues: Set<string>,
+  limit = 4,
+): RosterMovesFile["list"] {
+  const list = liveMoves || [];
+  if (list.length > 0) {
+    const seen = new Set<string>();
+    const liveSpot = list
+      .filter((m) => {
+        const topHit =
+          topLeagues.size > 0
+            ? Boolean(m.lu && (topLeagues.has(m.lu) || topLeagues.has(resolveLeagueSlug(m.lu))))
+            : m.g >= 80;
+        if (!topHit || seen.has(m.u)) return false;
+        seen.add(m.u);
+        return true;
+      })
+      .slice(0, limit);
+    if (liveSpot.length > 0 && liveSpot[0].d >= (homeMoves?.[0]?.d || "")) {
+      return liveSpot;
+    }
+  }
+  return (homeMoves || []).slice(0, limit);
+}
+
+/** Prefer live-refreshed expiring contracts when available so renewals reflect before the next build. */
+export function pickSpotlightExpiring(
+  liveExpiring: ExpiringContractRow[] | undefined,
+  homeExpiring: ExpiringContractRow[] | undefined,
+  limit = 4,
+): ExpiringContractRow[] {
+  return (liveExpiring && liveExpiring.length > 0 ? liveExpiring : homeExpiring || []).slice(0, limit);
+}
+
 const EventNow: React.FC<{ intl?: Match; schedule?: Match[]; settings?: AppSettings; now?: EventListItem[]; homeData?: HubHomeData | null; onSelectTab?: (tab: TabKey) => void }> = ({
   intl,
   schedule,
@@ -753,20 +790,10 @@ const EventNow: React.FC<{ intl?: Match; schedule?: Match[]; settings?: AppSetti
       .filter(Boolean)
       .join(" · ");
   const spotMoves = useMemo(() => {
-    const list = offMoves.data?.list || [];
-    if (list.length > 0) {
-      const topSet = new Set((offLeagues.data || []).filter((l) => l.pr).map((l) => l.u));
-      const seen = new Set<string>();
-      const liveSpot = list
-        .filter((m) => (topSet.size > 0 ? Boolean(m.lu && topSet.has(m.lu)) : m.g >= 80) && !seen.has(m.u) && (seen.add(m.u), true))
-        .slice(0, 4);
-      if (liveSpot.length > 0 && liveSpot[0].d >= (homeData?.moves?.[0]?.d || "")) {
-        return liveSpot;
-      }
-    }
-    return (homeData?.moves || []).slice(0, 4);
+    const topSet = new Set((offLeagues.data || []).filter((l) => l.pr).map((l) => l.u));
+    return pickSpotlightMoves(offMoves.data?.list, homeData?.moves, topSet);
   }, [homeData?.moves, offMoves.data, offLeagues.data]);
-  const spotExpiring = (homeData?.expiring?.length ? homeData.expiring : offMoves.data?.expiring || []).slice(0, 4);
+  const spotExpiring = pickSpotlightExpiring(offMoves.data?.expiring, homeData?.expiring);
   return (
     <section className={`${ev ? hot : card} flex flex-col gap-3`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -898,25 +925,42 @@ const EventNow: React.FC<{ intl?: Match; schedule?: Match[]; settings?: AppSetti
               </div>
               {spotMoves.length > 0 ? (
                 <ul className="space-y-1">
-                  {spotMoves.map((m) => (
-                    <li key={`${m.u}-${m.d}`} className="flex items-center justify-between gap-2 min-w-0">
-                      <span className="inline-flex items-center gap-1.5 min-w-0">
-                        <PlayerPhoto name={m.n} team={m.to.n} slug={m.u} size={16} linkFallback={false} />
-                        <PlayerLink name={m.n} u={m.u} className="font-semibold text-rw-text hover:text-rw-accent truncate" />
-                      </span>
-                      <span className="inline-flex items-center gap-1 shrink-0 text-[11px] text-rw-sub">
-                        {m.to.g === 0 && (
-                          <span className="px-1 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[9px] font-semibold text-rw-teal leading-none">
-                            {tl("Signed")}
-                          </span>
-                        )}
-                        <TeamLogo name={m.from.n} size={13} />
-                        <ArrowRight className="w-2.5 h-2.5 text-rw-muted" />
-                        <TeamLogo name={m.to.n} size={13} />
-                        <TeamLink name={m.to.n} u={m.to.u} className="hover:text-rw-accent max-w-[6.5rem] truncate" />
-                      </span>
-                    </li>
-                  ))}
+                  {spotMoves.map((m) => {
+                    const pSlug = resolvePlayerSlug(m.u || m.n) || m.u;
+                    const fromSlug = resolveTeamAlias(m.from.u || m.from.n) || m.from.u;
+                    const toSlug = resolveTeamAlias(m.to.u || m.to.n) || m.to.u;
+                    return (
+                      <li key={`${pSlug}-${m.d}`} className="flex items-center justify-between gap-2 min-w-0">
+                        <span className="inline-flex items-center gap-1.5 min-w-0">
+                          <PlayerPhoto name={m.n} team={m.to.n} slug={pSlug} size={16} linkFallback={false} />
+                          <PlayerLink name={m.n} u={pSlug} className="font-semibold text-rw-text hover:text-rw-accent truncate" />
+                        </span>
+                        <span className="inline-flex items-center gap-1 shrink-0 text-[11px] text-rw-sub">
+                          {m.to.g === 0 && (
+                            <span className="px-1 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[9px] font-semibold text-rw-teal leading-none">
+                              {tl("Signed")}
+                            </span>
+                          )}
+                          {fromSlug ? (
+                            <HubLink to={{ kind: "team", slug: fromSlug }} title={m.from.n} className="shrink-0 hover:opacity-80">
+                              <TeamLogo name={m.from.n} size={13} />
+                            </HubLink>
+                          ) : (
+                            <TeamLogo name={m.from.n} size={13} />
+                          )}
+                          <ArrowRight className="w-2.5 h-2.5 text-rw-muted" />
+                          {toSlug ? (
+                            <HubLink to={{ kind: "team", slug: toSlug }} title={m.to.n} className="shrink-0 hover:opacity-80">
+                              <TeamLogo name={m.to.n} size={13} />
+                            </HubLink>
+                          ) : (
+                            <TeamLogo name={m.to.n} size={13} />
+                          )}
+                          <TeamLink name={m.to.n} u={toSlug} className="hover:text-rw-accent max-w-[6.5rem] truncate" />
+                        </span>
+                      </li>
+                    );
+                  })}
                 </ul>
               ) : (
                 <p className="text-[11px] text-rw-muted">{tl("No tournament is running this week.")}</p>
