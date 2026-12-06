@@ -6,6 +6,7 @@ import {
   computeRosterSynergy,
   ROSTER_ROLES,
   teamLineupForPeriod,
+  teamStartersByRole,
 } from "../components/hub/RosterBuilderPage";
 import { ratingBadgeTitle } from "../components/hub/PlayerRating";
 import { itemPatchBreakdown } from "../components/hub/ItemsPage";
@@ -226,5 +227,56 @@ describe("RosterBuilderPage helpers", () => {
     expect(ratingBadgeTitle({ kind: "recent" })).toBe("Player's recent average RiftWise rating (6 is an average game)");
     expect(ratingBadgeTitle({ kind: "lineup" })).toBe("Lineup's average RiftWise player rating (6 is an average game)");
     expect(ratingBadgeTitle({ title: "Custom" })).toBe("Custom");
+  });
+
+  it("applies moves-live arrivals and departures when seeding team starters without resurrecting departed players", () => {
+    const team = {
+      name: "T1",
+      u: "t1",
+      starters: [
+        ["Doran", "doran", "Top"],
+        ["Oner", "oner", "Jungle"],
+        ["Faker", "faker", "Mid"],
+        ["Peyz", "peyz", "Bot"],
+        ["Keria", "keria", "Support"],
+      ],
+      roster: [
+        {
+          y: "2026",
+          p: [
+            { n: "Doran", u: "doran", g: 90, r: "Top" },
+            { n: "Oner", u: "oner", g: 90, r: "Jungle" },
+            { n: "Faker", u: "faker", g: 90, r: "Mid" },
+            { n: "Peyz", u: "peyz", g: 90, r: "Bot" },
+            { n: "Keria", u: "keria", g: 90, r: "Support" },
+          ],
+        },
+      ],
+    } as unknown as HubTeam;
+
+    expect(
+      teamStartersByRole(team, [
+        { d: "2026-12-01", n: "Doran", u: "doran", r: "Top", from: { n: "T1", u: "t1", to: "2026-11-09" }, to: { n: "Other", u: "other", g: 0 }, g: 500, lu: null },
+        { d: "2026-12-02", n: "Zeus", u: "zeus", r: "Top", from: { n: "HLE", u: "hle", to: "2026-10-31" }, to: { n: "T1", u: "t1", g: 0 }, g: 800, lu: "lol-champions-korea" },
+      ]),
+    ).toEqual({
+      Top: "zeus",
+      Jungle: "oner",
+      Mid: "faker",
+      Bot: "peyz",
+      Support: "keria",
+    });
+
+    // When a starter departs without a replacement yet, do not re-fill from roster[0].p
+    expect(
+      teamStartersByRole(team, [
+        { d: "2026-12-01", n: "Doran", u: "doran", r: "Top", from: { n: "T1", u: "t1", to: "2026-11-09" }, to: { n: "Other", u: "other", g: 0 }, g: 500, lu: null },
+      ]),
+    ).toEqual({
+      Jungle: "oner",
+      Mid: "faker",
+      Bot: "peyz",
+      Support: "keria",
+    });
   });
 });

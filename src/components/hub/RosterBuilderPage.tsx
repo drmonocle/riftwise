@@ -10,7 +10,9 @@ import { MissingFile } from "../../stats";
 import {
   loadHubPlayer,
   loadHubTeam,
+  loadMoves,
   loadPlayerGames,
+  mergeTeamLiveStarters,
   normText,
   resolveChampSlug,
   resolvePlayerSlug,
@@ -19,7 +21,7 @@ import {
 import { normalizeRole } from "../../hub/champAgg";
 import { inPeriod, playerAgg, playerRowRef, type PlayerAgg } from "../../hub/period";
 import { playerRowLine, rateLine, type RatingFile } from "../../hub/playerRating";
-import type { HubPlayer, HubTeam, PlayerGameRow } from "../../hub/types";
+import type { HubPlayer, HubTeam, PlayerGameRow, RosterMovesFile } from "../../hub/types";
 import { BASE, navigateHub, hubShareUrl } from "../../hub/route";
 import { STable } from "../STable";
 import { ComparePick } from "./ComparePage";
@@ -227,16 +229,25 @@ interface LoadedSlot {
   games: PlayerGameRow[];
 }
 
-function teamStartersByRole(team: HubTeam): Partial<Record<RosterRole, string>> {
+/** Resolve a team's active 5-role lineup, overlaying live offseason arrivals/departures from moves-live when available. */
+export function teamStartersByRole(
+  team: HubTeam,
+  movesList?: RosterMovesFile["list"],
+): Partial<Record<RosterRole, string>> {
   const out: Partial<Record<RosterRole, string>> = {};
-  for (const [name, slug, rawRole] of team.starters || []) {
+  const { starters, departed } = mergeTeamLiveStarters(team.u, team.starters, movesList);
+  for (const [name, slug, rawRole] of starters) {
     const r = normalizeRole(rawRole) as RosterRole | null;
     if (r && !out[r]) out[r] = slug || resolvePlayerSlug(name);
   }
-  const recent = team.roster?.[0]?.p || [];
-  for (const m of recent) {
-    const r = normalizeRole(m.r || "") as RosterRole | null;
-    if (r && !out[r]) out[r] = m.u || resolvePlayerSlug(m.n);
+  if (!team.starters || team.starters.length === 0) {
+    const recent = team.roster?.[0]?.p || [];
+    for (const m of recent) {
+      const slug = m.u || resolvePlayerSlug(m.n);
+      if (slug && departed.has(slug)) continue;
+      const r = normalizeRole(m.r || "") as RosterRole | null;
+      if (r && !out[r]) out[r] = slug;
+    }
   }
   return out;
 }
@@ -446,8 +457,8 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
     const slug = resolveTeamAlias(rawTeamSlug) || rawTeamSlug;
     setTeamLoading(slug);
     try {
-      const t = await loadHubTeam(slug);
-      const map = teamStartersByRole(t);
+      const [t, moves] = await Promise.all([loadHubTeam(slug), loadMoves().catch(() => null)]);
+      const map = teamStartersByRole(t, moves?.list);
       const updates: Record<string, string | null> = { team: null };
       for (const r of ROSTER_ROLES) updates[ROLE_PARAM[r]] = map[r] || null;
       setParams(updates);

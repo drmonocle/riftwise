@@ -10,7 +10,8 @@ import type { AppSettings } from "../../types";
 import { loadSettings, saveSettings } from "../../api";
 import { applyTheme, DEFAULT_THEME, TEAM_THEME_BY_SLUG, type ThemeName } from "../../theme";
 import { winRate } from "../../stats";
-import { bare, loadHubTeam, loadMoves, loadPlayerGames, loadTeamGames, loadTeamGames2y, matchesChampSearch, normText, prettySlug, resolveChampSlug, resolveEventSlug, resolveLeagueSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp, searchAlias } from "../../hub/data";
+import { bare, loadHubTeam, loadMoves, loadPlayerGames, loadTeamGames, loadTeamGames2y, matchesChampSearch, mergeTeamLiveStarters, normText, prettySlug, resolveChampSlug, resolveEventSlug, resolveLeagueSlug, resolvePlayerSlug, resolveTeamAlias, sameChamp, searchAlias } from "../../hub/data";
+export { mergeTeamLiveStarters };
 import { normalizeRole } from "../../hub/champAgg";
 import { currentHubRoute, hubShareUrl, navigateHub, type HubRoute } from "../../hub/route";
 import { PageTabs, type PageTab } from "./PageTabs";
@@ -33,56 +34,6 @@ import { EntityHero, heroBtn, heroLink } from "./EntityHero";
 import { useTeamLogo } from "../../hub/riotCatalog";
 
 const select = "bg-rw-bg border border-rw-border rounded-lg px-2 py-1 text-xs text-rw-text";
-
-const STARTER_ROLE_ORDER = ["Top", "Jungle", "Mid", "Bot", "Support"] as const;
-
-/** Merge fast-refreshed moves-live signings/departures onto static team starters before the next full build. */
-export function mergeTeamLiveStarters(
-  teamSlug: string,
-  starters?: [string, string, string][],
-  movesList?: RosterMovesFile["list"],
-): { starters: [string, string, string][]; liveSigned: Set<string> } {
-  const liveSigned = new Set<string>();
-  const base = starters ? [...starters] : [];
-  if (!movesList || movesList.length === 0) {
-    return { starters: base, liveSigned };
-  }
-  const latestByPlayer = new Map<string, RosterMovesFile["list"][number]>();
-  for (const m of movesList) {
-    const pSlug = resolvePlayerSlug(m.u || m.n) || m.u;
-    if (pSlug && !latestByPlayer.has(pSlug)) {
-      latestByPlayer.set(pSlug, m);
-    }
-  }
-  const departed = new Set<string>();
-  const arrivals: [string, string, string][] = [];
-  for (const [pSlug, m] of latestByPlayer) {
-    const fromSlug = resolveTeamAlias(m.from.u || m.from.n) || m.from.u;
-    const toSlug = resolveTeamAlias(m.to.u || m.to.n) || m.to.u;
-    if (toSlug === teamSlug && m.to.g === 0) {
-      const role = (m.r ? normalizeRole(m.r) : null) || "";
-      if (role) arrivals.push([m.n, pSlug, role]);
-    } else if (fromSlug === teamSlug && toSlug !== teamSlug && (!m.from.to || m.d >= m.from.to)) {
-      departed.add(pSlug);
-    }
-  }
-  const merged = base.filter(([, su]) => !departed.has(su));
-  const usedSlugs = new Set(merged.map(([, su]) => su).filter(Boolean));
-  const usedRoles = new Set(merged.map(([, , sr]) => sr));
-  for (const [sn, su, sr] of arrivals) {
-    if (usedSlugs.has(su) || usedRoles.has(sr)) continue;
-    merged.push([sn, su, sr]);
-    usedSlugs.add(su);
-    usedRoles.add(sr);
-    liveSigned.add(su);
-  }
-  const orderIdx = (r: string) => {
-    const idx = STARTER_ROLE_ORDER.indexOf(r as (typeof STARTER_ROLE_ORDER)[number]);
-    return idx >= 0 ? idx : STARTER_ROLE_ORDER.length;
-  };
-  merged.sort((a, b) => orderIdx(a[2]) - orderIdx(b[2]));
-  return { starters: merged, liveSigned };
-}
 
 /** Show the Current lineup strip when starters include a new signing or have open slots after departures. */
 export function shouldShowCurrentStarters(

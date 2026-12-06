@@ -1604,6 +1604,30 @@ func (s *store) buildSectionSSR(ver, seg, sec, canonical, title, desc string) ss
 		h.WriteString(`</article>`)
 		res.html = h.String()
 		return res
+	case "gm":
+		base := langBasePath(seg)
+		var h strings.Builder
+		h.WriteString(`<article><p>Build any five-player pro League of Legends roster to evaluate composite rating, gold and damage share balance, Bo5 Fearless flex depth, and historical teammate chemistry.</p>`)
+		h.WriteString(`<nav aria-label="Related sections" style="margin:8px 0 14px"><a href="` + base + `stats/moves">Roster Moves</a> · <a href="` + base + `stats/rankings">Power Rankings</a> · <a href="` + base + `stats/players">Players</a> · <a href="` + base + `stats/teams">Teams</a></nav>`)
+		var presets []string
+		for _, pt := range [][2]string{
+			{"t1", "T1"},
+			{"geng", "Gen.G"},
+			{"bilibili-gaming", "BLG"},
+			{"hanwha-life-esports", "HLE"},
+			{"g2-esports", "G2 Esports"},
+			{"flyquest", "FlyQuest"},
+		} {
+			if s.hasPage("team", pt[0]) {
+				presets = append(presets, `<a href="`+base+`stats/gm?team=`+html.EscapeString(pt[0])+`">`+html.EscapeString(pt[1])+`</a>`)
+			}
+		}
+		if len(presets) > 0 {
+			h.WriteString(`<p>Start from a pro club: ` + strings.Join(presets, " · ") + `.</p>`)
+		}
+		h.WriteString(`</article>`)
+		res.html = h.String()
+		return res
 	}
 	return res
 }
