@@ -278,5 +278,19 @@ describe("RosterBuilderPage helpers", () => {
       Bot: "peyz",
       Support: "keria",
     });
+
+    // Period baseline lineup fallback also honors live moves when the target year has no played roster yet
+    expect(
+      teamLineupForPeriod(team, "y2027", [
+        { d: "2026-12-01", n: "Doran", u: "doran", r: "Top", from: { n: "T1", u: "t1", to: "2026-11-09" }, to: { n: "Other", u: "other", g: 0 }, g: 500, lu: null },
+        { d: "2026-12-02", n: "Zeus", u: "zeus", r: "Top", from: { n: "HLE", u: "hle", to: "2026-10-31" }, to: { n: "T1", u: "t1", g: 0 }, g: 800, lu: "lol-champions-korea" },
+      ]),
+    ).toEqual({
+      Top: "zeus",
+      Jungle: "oner",
+      Mid: "faker",
+      Bot: "peyz",
+      Support: "keria",
+    });
   });
 });

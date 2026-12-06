@@ -71,6 +71,12 @@ const TRY: { label: string; translate?: boolean; to: HubRoute; icon: React.React
   { label: tk("CSV Data"), translate: true, to: { kind: "data" }, icon: <Database className="w-3 h-3" /> },
 ];
 
+/** Clean the homepage ?q= parameter, ignoring unsubstituted OpenSearch template tokens like "{searchTerms}". */
+export function cleanInitialHomeSearch(raw: string | null | undefined): string {
+  const s = (raw || "").trim();
+  return !s || /^\{[^}]+\}$/.test(s) ? "" : s;
+}
+
 export const HubHome: React.FC<{
   schedule?: Match[];
   liveMatches?: Match[];
@@ -99,7 +105,7 @@ export const HubHome: React.FC<{
           </p>
           {/* data-search-main: the "/" key focuses this box (App.tsx); the header has none on this page */}
           <div className="max-w-2xl" data-search-main="1">
-            <HubSearch big initial={IS_WEB ? new URLSearchParams(window.location.search).get("q") || "" : ""} />
+            <HubSearch big initial={IS_WEB ? cleanInitialHomeSearch(new URLSearchParams(window.location.search).get("q")) : ""} />
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-rw-muted mr-1">{tl("Try")}</span>

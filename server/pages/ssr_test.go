@@ -309,7 +309,7 @@ func TestSSREntityEncyclopediaAndJSONLD(t *testing.T) {
 		}
 	}
 	gmBuilder := get(s, "/riftwise/stats/gm").Body.String()
-	for _, want := range []string{`five-player pro League of Legends roster`, `href="/stats/moves"`, `href="/stats/gm?team=t1"`} {
+	for _, want := range []string{`five-player pro League of Legends roster`, `href="/stats/moves"`, `href="/stats/moves?tab=contracts"`, `href="/stats/gm?team=t1"`, `"@type":"WebApplication"`} {
 		if !strings.Contains(gmBuilder, want) {
 			t.Errorf("/stats/gm SSR missing %q", want)
 		}

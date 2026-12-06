@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { importMovedSettings, autoMove, movedHere, MOVE_KEYS } from "../move";
 import { buildMovesLeagueOptions, buildMovesParamQuery, hasActiveMovesFilter, movesPageTitle, movesSearchFromParams, movesTabCount } from "../components/hub/RosterMoves";
-import { pickSpotlightExpiring, pickSpotlightMoves } from "../components/hub/HubHome";
+import { cleanInitialHomeSearch, pickSpotlightExpiring, pickSpotlightMoves } from "../components/hub/HubHome";
 import { mergeTeamLiveStarters, shouldShowCurrentStarters, teamRosterBuilderQuery } from "../components/hub/TeamPage";
 import { isPlayerClubSigned, playerLastGameDate, resolvePlayerLiveClub } from "../components/hub/PlayerPage";
 import { isContractExpiringSoon, isContractInExpiringWindow } from "../components/hub/ui";
@@ -279,5 +279,12 @@ describe("mergeTeamLiveStarters & resolvePlayerLiveClub", () => {
     const homeExp = [{ n: "Faker", u: "faker", r: "Mid", t: "T1", tu: "t1", ct: "2026-12-31", g: 1755, gy: 150 }];
     expect(pickSpotlightExpiring(liveExp, homeExp).map((e) => e.u)).toEqual(["caps"]);
     expect(pickSpotlightExpiring([], homeExp).map((e) => e.u)).toEqual(["faker"]);
+  });
+
+  it("ignores unsubstituted OpenSearch template placeholders in homepage ?q=", () => {
+    expect(cleanInitialHomeSearch("{searchTerms}")).toBe("");
+    expect(cleanInitialHomeSearch("  {SearchTerms} ")).toBe("");
+    expect(cleanInitialHomeSearch("")).toBe("");
+    expect(cleanInitialHomeSearch("  faker  ")).toBe("faker");
   });
 });

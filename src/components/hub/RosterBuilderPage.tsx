@@ -27,7 +27,8 @@ import { STable } from "../STable";
 import { ComparePick } from "./ComparePage";
 import { RatingBadge, fmtRating, useRatingFile } from "./PlayerRating";
 import { SectionCard } from "./BroadcastCard";
-import { card, ChampIcon, fmtDate, fmtNum, HubLink, PlayerLink, PlayerPhoto, TeamLink, TeamLogo, td, th, usePageTitle } from "./ui";
+import { card, ChampIcon, fmtDate, fmtNum, HubLink, isContractExpiringSoon, isContractInExpiringWindow, PlayerLink, PlayerPhoto, TeamLink, TeamLogo, td, th, useLoad, usePageTitle } from "./ui";
+import { isPlayerClubSigned, resolvePlayerLiveClub } from "./PlayerPage";
 
 export const ROSTER_ROLES = ["Top", "Jungle", "Mid", "Bot", "Support"] as const;
 export type RosterRole = (typeof ROSTER_ROLES)[number];
@@ -253,7 +254,11 @@ export function teamStartersByRole(
 }
 
 /** Resolve a club's 5-role lineup for a target period (`y2025`, `all`, etc.), preferring that season's most-played starter per role. */
-export function teamLineupForPeriod(team: HubTeam, period: string): Partial<Record<RosterRole, string>> {
+export function teamLineupForPeriod(
+  team: HubTeam,
+  period: string,
+  movesList?: RosterMovesFile["list"],
+): Partial<Record<RosterRole, string>> {
   const out: Partial<Record<RosterRole, string>> = {};
   const ym = /^y(\d{4})$/.exec(period);
   if (ym) {
@@ -265,7 +270,7 @@ export function teamLineupForPeriod(team: HubTeam, period: string): Partial<Reco
       }
     }
   }
-  const starters = teamStartersByRole(team);
+  const starters = teamStartersByRole(team, movesList);
   for (const r of ROSTER_ROLES) {
     if (!out[r] && starters[r]) out[r] = starters[r];
   }
@@ -387,6 +392,7 @@ export function avgRatingInPeriod(rows: PlayerGameRow[], ratingFile: RatingFile 
 export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
   usePageTitle(tl("Roster builder"));
   const ratingFile = useRatingFile();
+  const liveMoves = useLoad(() => loadMoves().catch(() => null), []);
   const q = useMemo(() => new URLSearchParams(query || ""), [query]);
   const thisYear = String(new Date().getFullYear());
   const prevYear = String(Number(thisYear) - 1);
@@ -439,8 +445,8 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
   }, [vsSlug]);
 
   const baseSlugs = useMemo(
-    () => (baselineTeam && baselineTeam.slug === vsSlug ? teamLineupForPeriod(baselineTeam.team, vp) : {}),
-    [baselineTeam, vsSlug, vp],
+    () => (baselineTeam && baselineTeam.slug === vsSlug ? teamLineupForPeriod(baselineTeam.team, vp, liveMoves.data?.list) : {}),
+    [baselineTeam, vsSlug, vp, liveMoves.data?.list],
   );
 
   const setParams = (updates: Record<string, string | null>) => {
@@ -515,6 +521,14 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
       const fallbackGames = entry && periodGames.length === 0 ? entry.games : periodGames;
       const agg: PlayerAgg | null = entry && fallbackGames.length > 0 ? playerAgg(fallbackGames) : null;
       const rt = entry ? avgRatingInPeriod(fallbackGames, ratingFile) : null;
+      const liveClub = entry
+        ? resolvePlayerLiveClub(entry.player.club, entry.player.clubU, entry.player.clubTo, entry.slug, liveMoves.data?.list)
+        : { club: undefined, clubU: undefined, liveSigned: false };
+      const isSigned = Boolean(
+        entry &&
+          liveClub.club &&
+          (liveClub.liveSigned || isPlayerClubSigned(liveClub.club, liveClub.clubU, entry.player.clubTo, entry.player.teams)),
+      );
       return {
         role,
         slug,
@@ -523,18 +537,21 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
         periodGames: fallbackGames,
         agg,
         rt,
+        club: liveClub.club,
+        clubU: liveClub.clubU,
+        isSigned,
       };
     });
-  }, [slotSlugs, loaded, period, ratingFile]);
+  }, [slotSlugs, loaded, period, ratingFile, liveMoves.data?.list]);
 
   const filledEntries = roleEntries.filter((x) => Boolean(x.entry && x.agg));
 
   const dominantClub = useMemo(() => {
     const counts = new Map<string, { slug: string; name: string; n: number }>();
     for (const x of filledEntries) {
-      const cu = x.entry?.player.clubU || (x.entry?.player.club ? resolveTeamAlias(x.entry.player.club) : "");
-      if (!cu || !x.entry?.player.club) continue;
-      const cur = counts.get(cu) || { slug: cu, name: x.entry.player.club, n: 0 };
+      const cu = x.clubU || (x.club ? resolveTeamAlias(x.club) : "");
+      if (!cu || !x.club) continue;
+      const cur = counts.get(cu) || { slug: cu, name: x.club, n: 0 };
       cur.n++;
       counts.set(cu, cur);
     }
@@ -847,7 +864,7 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
 
       {/* 5 role cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-stretch">
-        {roleEntries.map(({ role, slug, entry, agg, rt, periodGames, usingCareerFallback }) => {
+        {roleEntries.map(({ role, slug, entry, agg, rt, periodGames, usingCareerFallback, club, clubU, isSigned }) => {
           const isBusy = Boolean(slug && loadingSlug.has(slug));
           const wr = agg && agg.g ? Math.round((agg.w / agg.g) * 100) : null;
           return (
@@ -875,18 +892,27 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
               {entry && (
                 <>
                   <div className="flex items-center gap-2 min-w-0">
-                    <PlayerPhoto name={entry.player.name} team={entry.player.club} slug={entry.slug} img={entry.player.img} size={36} />
+                    <PlayerPhoto name={entry.player.name} team={club || undefined} slug={entry.slug} img={entry.player.img} size={36} />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
                         <PlayerLink name={entry.player.name} u={entry.slug} className="font-bold text-sm text-rw-text hover:text-rw-accent truncate" />
                         {rt != null && <RatingBadge v={rt} games={periodGames.length} kind="recent" />}
                       </div>
-                      <div className="flex items-center gap-1 text-[11px] text-rw-sub truncate">
-                        {entry.player.club && <TeamLogo name={entry.player.club} size={13} />}
-                        {entry.player.club ? (
-                          <TeamLink name={entry.player.club} u={entry.player.clubU} className="hover:text-rw-accent truncate" />
+                      <div className="flex items-center gap-1 text-[11px] text-rw-sub min-w-0">
+                        {club && <TeamLogo name={club} size={13} />}
+                        {club ? (
+                          <TeamLink name={club} u={clubU} className="hover:text-rw-accent truncate" />
                         ) : (
                           <span>{tl("Free agent")}</span>
+                        )}
+                        {isSigned && (
+                          <HubLink
+                            to={{ kind: "moves", query: `q=${encodeURIComponent(entry.slug)}` }}
+                            title={tl("Roster moves")}
+                            className="shrink-0 px-1 py-0.5 rounded border border-rw-teal/40 bg-rw-teal/10 text-[9px] font-semibold text-rw-teal leading-none hover:border-rw-teal"
+                          >
+                            {tl("Signed")}
+                          </HubLink>
                         )}
                       </div>
                     </div>
@@ -894,9 +920,22 @@ export const RosterBuilderPage: React.FC<{ query?: string }> = ({ query }) => {
 
                   {entry.player.bio.contract && (
                     <div className="text-[10px] text-rw-muted">
-                      <span className="inline-block px-1.5 py-0.5 rounded border border-rw-border bg-rw-bg/60">
-                        {tl("Contract until {date}", { date: fmtDate(entry.player.bio.contract) })}
-                      </span>
+                      {isContractInExpiringWindow(entry.player.bio.contract) ? (
+                        <HubLink
+                          to={{ kind: "moves", query: `tab=contracts&q=${encodeURIComponent(entry.slug)}` }}
+                          className={`inline-block px-1.5 py-0.5 rounded border ${
+                            isContractExpiringSoon(entry.player.bio.contract)
+                              ? "border-rw-accent/45 bg-rw-accent/10 text-rw-accent hover:border-rw-accent"
+                              : "border-rw-border bg-rw-bg/60 hover:text-rw-text hover:border-rw-accent/40"
+                          }`}
+                        >
+                          {tl("Contract until {date}", { date: fmtDate(entry.player.bio.contract) })}
+                        </HubLink>
+                      ) : (
+                        <span className="inline-block px-1.5 py-0.5 rounded border border-rw-border bg-rw-bg/60">
+                          {tl("Contract until {date}", { date: fmtDate(entry.player.bio.contract) })}
+                        </span>
+                      )}
                     </div>
                   )}
 
