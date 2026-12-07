@@ -36,6 +36,7 @@ import { navigateHub } from "../../hub/route";
 import { lazyPart } from "../../lazyPart";
 import { formatMatchTime } from "../../matchTime";
 import { INTL_EVENTS, intlMatchNow } from "../../intlNow";
+import { RiotCatalogContext } from "../../hub/riotCatalog";
 import { useTeamLogo } from "../hub/ui";
 
 // what's on the line in the next day (milestones, streaks), in the side column: loaded only when it shows
@@ -217,6 +218,7 @@ export const LiveView: React.FC<LiveViewProps> = ({
   // If pro matches are live right now
   if (matches.length > 0) {
     return (
+      <RiotCatalogContext.Provider value={catalog ?? null}>
       <div className="p-4 space-y-4 page-5xl rw-capped overflow-y-auto h-full">
         <h1 className="sr-only">{tl("Live Matches")}</h1>
         <IntlBanner schedule={schedule} onSelectTab={onSelectTab} />
@@ -303,6 +305,7 @@ export const LiveView: React.FC<LiveViewProps> = ({
           </aside>
         </div>
       </div>
+      </RiotCatalogContext.Provider>
     );
   }
 
@@ -320,6 +323,7 @@ export const LiveView: React.FC<LiveViewProps> = ({
 
   // IDLE STATE: No matches live right now -> Show Next Match Hero with Live Countdown
   return (
+    <RiotCatalogContext.Provider value={catalog ?? null}>
     <div className="p-4 space-y-4 page-5xl rw-capped overflow-y-auto h-full">
       <h1 className="sr-only">{tl("Live Matches")}</h1>
       <IntlBanner schedule={schedule} onSelectTab={onSelectTab} />
@@ -483,6 +487,7 @@ export const LiveView: React.FC<LiveViewProps> = ({
         </aside>
       </div>
     </div>
+    </RiotCatalogContext.Provider>
   );
 };
 

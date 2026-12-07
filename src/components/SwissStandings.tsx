@@ -19,13 +19,16 @@ export const chanceShade = (p: number) =>
 /** `narrow`: two columns at every width (the Live tab's side column). */
 export const SwissStandings: React.FC<{ schedule: Match[]; onOpen: () => void; narrow?: boolean }> = ({ schedule, onOpen, narrow }) => {
   const [d, setD] = useState<SwissNow | null>(null);
-  // the finished matches decide the table: recompute when one ends, not on every schedule refresh
+  // the finished matches (and whether knockouts started) decide the table: recompute when one changes
   const key = schedule
-    .filter((m) => m.leagueSlug === "worlds" && /swiss/i.test(m.blockName))
-    .map((m) => `${m.matchId}:${m.state}:${m.team1Score}-${m.team2Score}`)
+    .filter((m) => m.leagueSlug === "worlds")
+    .map((m) => `${m.matchId}:${m.blockName}:${m.state}:${m.team1Score}-${m.team2Score}`)
     .join(",");
   useEffect(() => {
-    if (!key) return;
+    if (!key) {
+      setD(null);
+      return;
+    }
     let alive = true;
     const t = window.setTimeout(() => {
       swissNow(schedule)
@@ -66,8 +69,8 @@ export const SwissStandings: React.FC<{ schedule: Match[]; onOpen: () => void; n
             </span>
           )}
         </span>
-        <div className="ml-auto flex items-center gap-2">
-          {d.rows.length >= 2 && (
+        <div className="ml-auto flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 min-w-0 [&_button]:whitespace-nowrap">
+          {!narrow && d.rows.length >= 2 && (
             <>
               <button
                 type="button"
@@ -215,7 +218,9 @@ export const SwissStandings: React.FC<{ schedule: Match[]; onOpen: () => void; n
               className="flex items-center gap-1.5 py-0.5 border-b border-rw-border/40 min-w-0 text-left hover:text-rw-accent transition-colors"
               title={r.name}
             >
-              <TeamLogo name={r.name} code={r.code} size={14} />
+              <span className="w-3.5 h-3.5 shrink-0 inline-flex items-center justify-center">
+                <TeamLogo name={r.name} code={r.code} src={r.img} size={14} />
+              </span>
               <span className="font-semibold text-rw-text hover:text-rw-accent truncate flex-1 min-w-0">{r.code}</span>
               <span className="inline-flex items-center gap-1 font-mono tabular-nums text-rw-sub">
                 <span className="hidden sm:inline-flex items-center gap-0.5" aria-hidden="true">
@@ -223,7 +228,7 @@ export const SwissStandings: React.FC<{ schedule: Match[]; onOpen: () => void; n
                     <span key={`w${i}`} className="w-1.5 h-1.5 rounded-full bg-rw-teal/85" />
                   ))}
                   {Array.from({ length: r.l }).map((_, i) => (
-                    <span key={`l${i}`} className="w-1.5 h-1.5 rounded-full bg-rw-rose/75" />
+                    <span key={`l${i}`} className="w-1.5 h-1.5 rounded-full bg-rw-red/75" />
                   ))}
                 </span>
                 <span>

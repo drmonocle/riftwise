@@ -47,9 +47,9 @@ export const LatestResults: React.FC<{ schedule: Match[]; settings: AppSettings;
   };
   return (
     <section className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className={HEAD}>{tl("Latest results")}</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 min-w-0 max-w-full [&_button]:whitespace-nowrap">
           {!settings.spoilerMode && (
             <SectionCard
               section={tl("Latest results")}
@@ -412,9 +412,9 @@ const TopTeams: React.FC<{ onSelectTab: (tab: "stats") => void }> = ({ onSelectT
   };
   return (
     <section className="space-y-2">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <h2 className={HEAD}>{tl("Power rankings")}</h2>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 min-w-0 max-w-full [&_button]:whitespace-nowrap">
           {top.length >= 2 && (
             <>
               <button

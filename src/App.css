@@ -17,6 +17,7 @@
   --color-rw-muted: var(--rw-muted);
   --color-rw-teal: var(--rw-teal);
   --color-rw-red: var(--rw-red);
+  --color-rw-rose: var(--rw-red);
   /* the two sides of a matchup (win chance, head to head, gold share, form): team 1 and team 2, win and loss */
   --color-rw-side-a: var(--rw-side-a);
   --color-rw-side-b: var(--rw-side-b);

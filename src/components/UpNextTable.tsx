@@ -41,17 +41,9 @@ export const UpNextTable: React.FC<{
   timeOf: (iso: string) => string;
 }> = ({ matches, schedule, settings, onOpenUrl, onSelectTeam, onToggleFollow, timeOf }) => (
   <div className="@container rounded-xl border border-rw-border bg-rw-panel rw-lit text-xs divide-y divide-rw-border/70">
-    <div className={`flex items-center justify-between ${GRID} px-3 py-1.5 text-[10px] uppercase tracking-wider text-rw-muted`}>
-      <span>{tl("League")}</span>
-      <span className="hidden @min-[900px]:inline text-center">{tl("Match")}</span>
-      <span className="hidden @min-[900px]:inline text-center" title={tl("Chance to win the series, from the power rankings (every pro game since 2011)")}>
-        {tl("Chance")}
-      </span>
-      <span className={`hidden @min-[1060px]:inline ${FORM_COL}`} title={tl("Last five series, newest first")}>
-        {tl("Form")}
-      </span>
-      <span className="hidden @min-[900px]:inline">{tl("Time")}</span>
-      <span className="flex items-center justify-end gap-2 normal-case tracking-normal font-medium text-[11px]">
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-3 py-1.5 text-[11px] font-medium">
+      <span className="@min-[900px]:hidden text-[10px] uppercase tracking-wider text-rw-muted">{tl("League")}</span>
+      <span className="ml-auto flex flex-wrap items-center justify-end gap-x-2.5 gap-y-1 min-w-0 max-w-full [&_button]:whitespace-nowrap">
         <button
           type="button"
           onClick={() => {
@@ -200,6 +192,36 @@ export const UpNextTable: React.FC<{
         >
           {tl("Game finder")}
         </button>
+        {matches.length > 0 && (
+          <span className="@min-[900px]:hidden">
+            <SectionCard
+              section={tl("Up Next")}
+              name={tl("Up Next")}
+              rows={() =>
+                matches.slice(0, 12).map((m, idx) => ({
+                  rank: idx + 1,
+                  team: m.team1Name || m.team1Code,
+                  label: `${m.team1Name} vs ${m.team2Name}`,
+                  sub: `${m.leagueName} · ${tc("short best of", "Bo{n}", { n: m.bestOf })}`,
+                  value: timeOf(m.startTimeUtc),
+                }))
+              }
+            />
+          </span>
+        )}
+      </span>
+    </div>
+    <div className={`hidden @min-[900px]:grid ${GRID} px-3 py-1.5 text-[10px] uppercase tracking-wider text-rw-muted`}>
+      <span>{tl("League")}</span>
+      <span className="text-center">{tl("Match")}</span>
+      <span className="text-center" title={tl("Chance to win the series, from the power rankings (every pro game since 2011)")}>
+        {tl("Chance")}
+      </span>
+      <span className={FORM_COL} title={tl("Last five series, newest first")}>
+        {tl("Form")}
+      </span>
+      <span>{tl("Time")}</span>
+      <span className="flex items-center justify-end">
         {matches.length > 0 && (
           <SectionCard
             section={tl("Up Next")}
